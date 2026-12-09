@@ -135,13 +135,6 @@ resource "azurerm_service_plan" "this" {
   tags         = var.tags
 }
 
-resource "azurerm_application_insights" "this" {
-  name                = "${var.name}-appinsights"
-  location            = local.azurerm_resource_group_location
-  resource_group_name = local.azurerm_resource_group_name
-  application_type    = "other"
-}
-
 # Outputs
 
 output "azurerm_resource_group_id" {
@@ -172,14 +165,4 @@ output "azurerm_container_registry_name" {
 output "azurerm_service_plan_id" {
   description = "The ID of the Azure App Service Plan."
   value       = azurerm_service_plan.this.id
-}
-
-output "application_insights_connection_string" {
-  description = "The connection string for Application Insights."
-  value       = azurerm_application_insights.this.connection_string
-}
-
-output "application_insights_instrumentation_key" {
-  description = "The instrumentation key for Application Insights."
-  value       = azurerm_application_insights.this.instrumentation_key
 }

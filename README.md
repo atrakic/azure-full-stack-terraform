@@ -14,20 +14,26 @@ flowchart LR
     Web -->|/api/v1| API
     Web -->|pull image| ACR
     API -->|pull image| ACR
-    Web -.-> AppInsights
-    API -.-> AppInsights
+    Web -.-> WebInsights
+    API -.-> ApiInsights
+    WebInsights --> Logs
+    ApiInsights --> Logs
 
     subgraph Azure
         ACR["Container Registry"]
         Web["Linux Web App<br/>Static app (OIDC**)"]
         API["Linux Web App<br/>API"]
-        AppInsights["Application Insights"]
+        WebInsights["Web Application Insights"]
+        ApiInsights["API Application Insights"]
+        Logs["Shared Log Analytics Workspace<br/>30-day retention"]
         Plan["Linux App Service Plan<br/>Configurable SKU"]
     end
 
     Plan --> Web
     Plan --> API
 ```
+
+API and web telemetry have separate Application Insights resources for service-level filtering and alerting, but share one Log Analytics workspace to keep workspace count and retention configuration simple. Workspace ingestion is the primary ongoing monitoring cost; the 30-day retention setting avoids longer-than-needed storage. The Go API and Nginx container still need application-level instrumentation to emit useful traces and metrics; setting the connection string alone does not instrument either process.
 
 
 ## Deployment
@@ -71,6 +77,7 @@ No providers.
 |------|--------|---------|
 | <a name="module_api"></a> [api](#module\_api) | ./modules/app | n/a |
 | <a name="module_base"></a> [base](#module\_base) | ./modules/base | n/a |
+| <a name="module_monitoring"></a> [monitoring](#module\_monitoring) | ./modules/monitoring | n/a |
 | <a name="module_naming"></a> [naming](#module\_naming) | git::https://github.com/Azure/terraform-azurerm-naming.git | 75d5afae4cb01f4446025e81f76af6b60c1f927b |
 | <a name="module_web"></a> [web](#module\_web) | ./modules/app | n/a |
 

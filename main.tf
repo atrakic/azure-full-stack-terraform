@@ -125,6 +125,15 @@ module "base" {
   service_plan_worker_count    = var.service_plan.worker_count
 }
 
+module "monitoring" {
+  source = "./modules/monitoring"
+
+  name                = local.name
+  location            = var.location
+  resource_group_name = module.base.azurerm_resource_group_name
+  tags                = local.tags
+}
+
 module "api" {
   source = "./modules/app"
 
@@ -142,8 +151,7 @@ module "api" {
   }
   app_settings = {
     "WEBSITES_PORT"                         = "3000"
-    "APPLICATIONINSIGHTS_CONNECTION_STRING" = module.base.application_insights_connection_string
-    "APPINSIGHTS_INSTRUMENTATIONKEY"        = module.base.application_insights_instrumentation_key
+    "APPLICATIONINSIGHTS_CONNECTION_STRING" = module.monitoring.api_application_insights_connection_string
   }
   tags = merge({ api = module.naming.function_app.name_unique }, local.tags)
 }
@@ -165,8 +173,7 @@ module "web" {
   }
   app_settings = {
     "WEBSITES_PORT"                         = "8080"
-    "APPLICATIONINSIGHTS_CONNECTION_STRING" = module.base.application_insights_connection_string
-    "APPINSIGHTS_INSTRUMENTATIONKEY"        = module.base.application_insights_instrumentation_key
+    "APPLICATIONINSIGHTS_CONNECTION_STRING" = module.monitoring.web_application_insights_connection_string
   }
   auth_settings_v2 = var.auth_settings_v2
   build_args = {
