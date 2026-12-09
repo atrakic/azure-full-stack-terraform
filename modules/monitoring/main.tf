@@ -19,7 +19,18 @@ variable "tags" {
   default     = {}
 }
 
+variable "monitoring_settings" {
+  description = "Enables monitoring resources and configures Application Insights per application."
+  type = object({
+    enabled = bool
+    applications = map(object({
+      application_type = string
+    }))
+  })
+}
+
 resource "azurerm_log_analytics_workspace" "this" {
+  for_each            = var.monitoring_settings.enabled ? { main = true } : {}
   name                = "${var.name}-logs"
   location            = var.location
   resource_group_name = var.resource_group_name
@@ -28,30 +39,21 @@ resource "azurerm_log_analytics_workspace" "this" {
   tags                = var.tags
 }
 
-resource "azurerm_application_insights" "api" {
-  name                = "${var.name}-api-ai"
+resource "azurerm_application_insights" "this" {
+  for_each = var.monitoring_settings.enabled ? var.monitoring_settings.applications : {}
+
+  name                = "${var.name}-${each.key}"
   location            = var.location
   resource_group_name = var.resource_group_name
-  application_type    = "web"
-  workspace_id        = azurerm_log_analytics_workspace.this.id
+  application_type    = each.value.application_type
+  workspace_id        = azurerm_log_analytics_workspace.this["main"].id
   tags                = var.tags
 }
 
-resource "azurerm_application_insights" "web" {
-  name                = "${var.name}-web-ai"
-  location            = var.location
-  resource_group_name = var.resource_group_name
-  application_type    = "web"
-  workspace_id        = azurerm_log_analytics_workspace.this.id
-  tags                = var.tags
-}
-
-output "api_application_insights_connection_string" {
-  description = "Connection string for API telemetry."
-  value       = azurerm_application_insights.api.connection_string
-}
-
-output "web_application_insights_connection_string" {
-  description = "Connection string for web telemetry."
-  value       = azurerm_application_insights.web.connection_string
+output "application_insights_connection_strings" {
+  description = "Application Insights connection strings, keyed by application."
+  value = {
+    for application, insights in azurerm_application_insights.this :
+    application => insights.connection_string
+  }
 }

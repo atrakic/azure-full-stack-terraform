@@ -93,8 +93,39 @@ variable "auth_settings_v2" {
   default     = {}
 }
 
+variable "monitoring_settings" {
+  description = "Monitoring resource configuration."
+  type = object({
+    enabled = bool
+    applications = map(object({
+      application_type = string
+    }))
+  })
+  default = null
+
+  validation {
+    condition = var.monitoring_settings == null ? true : (
+      !var.monitoring_settings.enabled || alltrue([
+        for app in ["api", "web"] : contains(keys(var.monitoring_settings.applications), app)
+      ])
+    )
+    error_message = "When monitoring is enabled, applications must include api and web entries."
+  }
+}
+
 locals {
   name = module.naming.resource_group.name_unique
+  monitoring_settings = var.monitoring_settings == null ? {
+    enabled = true
+    applications = {
+      api = {
+        application_type = "web"
+      }
+      web = {
+        application_type = "web"
+      }
+    }
+  } : var.monitoring_settings
   tags = merge(
     {
       Environment = terraform.workspace
@@ -132,6 +163,7 @@ module "monitoring" {
   location            = var.location
   resource_group_name = module.base.azurerm_resource_group_name
   tags                = local.tags
+  monitoring_settings = local.monitoring_settings
 }
 
 module "api" {
@@ -149,10 +181,14 @@ module "api" {
     docker_registry_url = "https://${module.base.azurerm_container_registry_login_server}"
     health_check_path   = "/health"
   }
-  app_settings = {
-    "WEBSITES_PORT"                         = "3000"
-    "APPLICATIONINSIGHTS_CONNECTION_STRING" = module.monitoring.api_application_insights_connection_string
-  }
+  app_settings = merge(
+    {
+      "WEBSITES_PORT" = "3000"
+    },
+    local.monitoring_settings.enabled ? {
+      "APPLICATIONINSIGHTS_CONNECTION_STRING" = module.monitoring.application_insights_connection_strings["api"]
+    } : {}
+  )
   tags = merge({ api = module.naming.function_app.name_unique }, local.tags)
 }
 
@@ -171,10 +207,14 @@ module "web" {
     docker_registry_url = "https://${module.base.azurerm_container_registry_login_server}"
     health_check_path   = "/health"
   }
-  app_settings = {
-    "WEBSITES_PORT"                         = "8080"
-    "APPLICATIONINSIGHTS_CONNECTION_STRING" = module.monitoring.web_application_insights_connection_string
-  }
+  app_settings = merge(
+    {
+      "WEBSITES_PORT" = "8080"
+    },
+    local.monitoring_settings.enabled ? {
+      "APPLICATIONINSIGHTS_CONNECTION_STRING" = module.monitoring.application_insights_connection_strings["web"]
+    } : {}
+  )
   auth_settings_v2 = var.auth_settings_v2
   build_args = {
     API_HOST     = module.api.default_hostname

@@ -1,6 +1,17 @@
 # terraform.tfvars
 # location = westeurope
 # resource_group_name = "my-existing-rg"
+monitoring_settings = {
+  enabled = true
+  applications = {
+    api = {
+      application_type = "web"
+    }
+    web = {
+      application_type = "web"
+    }
+  }
+}
 
 
 # For production deployments:
