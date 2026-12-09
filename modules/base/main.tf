@@ -6,10 +6,12 @@ variable "tags" {
 
 variable "location" {
   description = "The Azure region where resources will be deployed."
+  type        = string
 }
 
 variable "name" {
   description = "The base name used for naming Azure resources."
+  type        = string
 }
 
 variable "resource_group_name" {

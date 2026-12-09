@@ -1,32 +1,34 @@
 variable "location" {
   description = "The Azure region where resources will be deployed."
+  type        = string
 }
 variable "name" {
   description = "The name of the web application."
-}
-variable "resource_group_id" {
-  description = "The ID of the Azure Resource Group."
+  type        = string
 }
 variable "resource_group_name" {
   description = "The name of the Azure Resource Group."
+  type        = string
 }
 variable "image_context" {
   description = "The build context path for the Docker image."
+  type        = string
 }
 variable "docker_image_name" {
   description = "The fully qualified Docker image name including registry and tag."
+  type        = string
 }
 variable "service_plan_id" {
   description = "The ID of the Azure App Service Plan."
-}
-variable "acr_login_server" {
-  description = "The login server URL of the Azure Container Registry."
+  type        = string
 }
 variable "acr_id" {
   description = "The resource ID of the Azure Container Registry."
+  type        = string
 }
 variable "dockerfile" {
   description = "Path to the Dockerfile used to build the Docker image."
+  type        = string
   default     = "Dockerfile"
 }
 

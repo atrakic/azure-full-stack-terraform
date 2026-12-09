@@ -106,13 +106,11 @@ module "api" {
 
   location            = var.location
   name                = "api${local.name}"
-  resource_group_id   = module.base.azurerm_resource_group_id
   resource_group_name = module.base.azurerm_resource_group_name
   image_context       = path.module
   docker_image_name   = "${module.base.azurerm_container_registry_login_server}/${local.name}-api:${var.image_tag}"
   dockerfile          = "${path.module}/src/api/Dockerfile"
   service_plan_id     = module.base.azurerm_service_plan_id
-  acr_login_server    = module.base.azurerm_container_registry_login_server
   acr_id              = module.base.azurerm_container_registry_id
   site_config = {
     docker_registry_url = "https://${module.base.azurerm_container_registry_login_server}"
@@ -131,13 +129,11 @@ module "web" {
 
   location            = var.location
   name                = "web${local.name}"
-  resource_group_id   = module.base.azurerm_resource_group_id
   resource_group_name = module.base.azurerm_resource_group_name
   image_context       = path.module
   docker_image_name   = "${module.base.azurerm_container_registry_login_server}/${local.name}-web:${var.image_tag}"
   dockerfile          = "${path.module}/src/web/Dockerfile"
   service_plan_id     = module.base.azurerm_service_plan_id
-  acr_login_server    = module.base.azurerm_container_registry_login_server
   acr_id              = module.base.azurerm_container_registry_id
   site_config = {
     docker_registry_url = "https://${module.base.azurerm_container_registry_login_server}"
