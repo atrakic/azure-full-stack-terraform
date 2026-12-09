@@ -40,9 +40,7 @@ flowchart LR
 
 ![](./docs/monitoring.png)
 
-Terraform creates separate Application Insights resources for API and web telemetry, sharing one Log Analytics workspace. The Go API exports HTTP traces and metrics over OTLP. Azure Monitor uses delta metric temporality; the local Compose stack overrides this to cumulative for Prometheus. Set `monitoring_settings.otlp_collector_endpoint` to a reachable OTLP Collector; configure it with endpoints from an OTLP-enabled Application Insights resource or DCR. The collector's managed identity needs the **Monitoring Metrics Publisher** role on the DCR. Terraform does not provision this collector or the OTLP ingestion setup.
-
-See the [Azure Monitor OTLP ingestion guide](https://learn.microsoft.com/en-us/azure/azure-monitor/containers/opentelemetry-protocol-ingestion) for details. The web dashboard uses the Application Insights JavaScript SDK for page views, fetch dependencies, and JavaScript errors. Its connection string is embedded in the static image at build time and is a public identifier, not a secret.
+Terraform creates separate Application Insights resources for API and web telemetry, sharing one Log Analytics workspace. Set `monitoring_settings.otlp_collector_endpoint` to a reachable OTLP Collector; configure it with endpoints from an OTLP-enabled Application Insights resource. See the [Azure Monitor OTLP ingestion guide](https://learn.microsoft.com/en-us/azure/azure-monitor/containers/opentelemetry-protocol-ingestion) for details.
 
 ### Service plan
 The API and web apps each use a dedicated Linux App Service Plan, configured independently through `service_plans` in the root module. This allows per-service SKU and worker-count changes and separates their compute scaling; each plan incurs separate App Service Plan costs.
@@ -71,7 +69,7 @@ terraform apply
 
 ### Docker Compose deployment
 
-Start the app and local Grafana observability stack from the repository root:
+Start the app and observability stack from the repository root:
 
 ```bash
 docker compose -f compose.yml -f compose.monitoring.yml up --build -d
@@ -92,8 +90,9 @@ docker compose -f compose.yml -f compose.monitoring.yml up --build -d
 | OTLP/HTTP receiver | `http://localhost:4318` |
 | OTLP/gRPC receiver | `localhost:4317` |
 
-Grafana starts with Prometheus and Loki data sources and a **Local Observability** dashboard provisioned. It shows API request rate, API p95 response time, web request rate, active web connections, and web access/error logs. Open `http://localhost:8080` or `http://localhost:3000/v1` to generate traffic. The login form is disabled and anonymous Viewer access is enabled; Grafana is published only on localhost. In **Explore**, select Loki and query `{service="web"}` for web logs, or select Prometheus to query API and web metrics.
+Grafana starts with Prometheus and Loki data sources and a **Local Observability** dashboard provisioned. It shows API request rate, API response time, web request rate, active web connections, and web access/error logs. Open `http://localhost:8080` or `http://localhost:3000/v1` to generate traffic.
 
+The Grafana login form is disabled and anonymous viewer access is enabled. In **Explore**, select Loki and query `{service="web"}` for web logs, or select Prometheus to query API and web metrics.
 
 The web container writes Nginx access and error logs to a shared volume that Alloy reads and sends to Loki. Prometheus scrapes Nginx exporter metrics, including request rate and active connections. The Collector exports API metrics for Prometheus to scrape; traces remain available in Collector logs:
 
@@ -123,13 +122,6 @@ Use `auth_settings_v2` in `terraform.tfvars`; examples for all providers are inc
 
 The web frontend proxies API requests through nginx (`/api` -> API host). Cross-Origin Resource Sharing (CORS) headers are baked into the nginx config at **Docker build time** via the `CORS_ORIGIN` build argument.
 
-### Behaviour
-
-| `CORS_ORIGIN` value               | CORS headers emitted                                                    | Effect                                                  |
-| --------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------- |
-| _(empty, default)_                | _(none)_                                                                | Most restrictive — browser blocks cross-origin requests |
-| `https://myapp.azurewebsites.net` | `Access-Control-Allow-Origin: https://myapp.azurewebsites.net` (+ Methods & Headers) | Only that exact origin is allowed          |
-
 ### Setting a restricted origin via Terraform
 
 ```hcl
@@ -141,15 +133,4 @@ Or pass it at plan/apply time:
 
 ```bash
 terraform apply -var='cors_origin=https://webXXXXX.azurewebsites.net'
-```
-
-### Setting a restricted origin at Docker build time (local)
-
-```bash
-docker build \
-  --build-arg API_HOST=api:3000 \
-  --build-arg API_SCHEME=http \
-  --build-arg API_ENDPOINT=/api/v1 \
-  --build-arg CORS_ORIGIN=https://myapp.example.com \
-  src/web/
 ```
