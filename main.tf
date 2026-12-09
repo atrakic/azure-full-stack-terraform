@@ -47,7 +47,6 @@ variable "container_registry" {
     sku_name                  = "Standard"
     geo_replication_location = null
   }
-
   validation {
     condition     = contains(["Basic", "Standard", "Premium"], var.container_registry.sku_name)
     error_message = "container_registry.sku_name must be Basic, Standard, or Premium."
@@ -101,7 +100,6 @@ variable "monitoring_settings" {
     otlp_collector_endpoint = optional(string)
   })
   default = null
-
   validation {
     condition = var.monitoring_settings == null ? true : (
       !var.monitoring_settings.enabled || alltrue([
@@ -140,7 +138,7 @@ locals {
     {
       Environment = terraform.workspace
       Owner       = "atrakic"
-      Project     = "azure-linux-web-app"
+      Project     = "azure-full-stack-terraform"
       ManagedBy   = "terraform"
     },
   )
