@@ -98,7 +98,7 @@ No resources.
 | <a name="input_location"></a> [location](#input\_location) | The Azure region where all resources will be deployed. | `string` | `"northeurope"` | no |
 | <a name="input_monitoring_settings"></a> [monitoring\_settings](#input\_monitoring\_settings) | Monitoring resource configuration. | <pre>object({<br/>    enabled = bool<br/>    applications = map(object({<br/>      application_type = string<br/>    }))<br/>  })</pre> | `null` | no |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | Optional existing resource group name. If omitted, a resource group is created. | `string` | `null` | no |
-| <a name="input_service_plans"></a> [service\_plans](#input\_service\_plans) | Optional API and web App Service Plan overrides. When unset, root locals configure both with `B2` and 1 worker. Each app module validates its own plan settings. | <pre>object({<br/>    api = object({ sku_name = string, worker_count = number })<br/>    web = object({ sku_name = string, worker_count = number })<br/>  })</pre> | `null` | no |
+| <a name="input_service_plans"></a> [service\_plans](#input\_service\_plans) | Optional per-app App Service Plan overrides; defaults are composed in root locals. | <pre>object({<br/>    api = object({<br/>      sku_name     = string<br/>      worker_count = number<br/>    })<br/>    web = object({<br/>      sku_name     = string<br/>      worker_count = number<br/>    })<br/>  })</pre> | `null` | no |
 
 ## Outputs
 
