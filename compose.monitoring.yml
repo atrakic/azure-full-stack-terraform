@@ -6,12 +6,24 @@ services:
     environment:
       - OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
-    labels:
-      observability_logs: "true"
 
   web:
-    labels:
-      observability_logs: "true"
+    build:
+      args:
+        ENABLE_LOKI_LOGGING: "true"
+    volumes:
+      - web-logs:/var/log/nginx-shared
+    depends_on:
+      - alloy
+
+  web-metrics:
+    image: nginx/nginx-prometheus-exporter:1.4.2
+    command:
+      - --nginx.scrape-uri=http://127.0.0.1:8080/nginx_status
+      - --web.listen-address=:9113
+    network_mode: service:web
+    depends_on:
+      - web
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.148.0
@@ -22,8 +34,6 @@ services:
       - "127.0.0.1:4317:4317"
       - "127.0.0.1:4318:4318"
       - "127.0.0.1:9464:9464"
-    labels:
-      observability_logs: "true"
 
   prometheus:
     image: prom/prometheus:latest
@@ -37,6 +47,7 @@ services:
       - "127.0.0.1:9090:9090"
     depends_on:
       - otel-collector
+      - web-metrics
 
   loki:
     image: grafana/loki:latest
@@ -56,7 +67,7 @@ services:
       - /etc/alloy/config.alloy
     volumes:
       - ./docker/monitoring/alloy-config.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - web-logs:/var/log/nginx-shared:ro
       - alloy-data:/var/lib/alloy/data
     ports:
       - "127.0.0.1:12345:12345"
@@ -84,3 +95,4 @@ volumes:
   grafana-data:
   loki-data:
   prometheus-data:
+  web-logs:

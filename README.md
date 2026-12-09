@@ -90,17 +90,17 @@ docker compose -f compose.yml -f compose.monitoring.yml up --build -d
 | OTLP/HTTP receiver | `http://localhost:4318` |
 | OTLP/gRPC receiver | `localhost:4317` |
 
-Grafana starts with Prometheus and Loki data sources and a **Local Observability** dashboard provisioned. It shows API request rate, p95 response time, and API/web/Collector logs. Open `http://localhost:3000/v1` or use the web app to generate traffic for the metric panels. The login form is disabled and anonymous Viewer access is enabled; Grafana is published only on localhost. In **Explore**, select Loki and query `{service="api"}` or `{service="web"}` for container logs, or select Prometheus to query API metrics.
+Grafana starts with Prometheus and Loki data sources and a **Local Observability** dashboard provisioned. It shows API request rate, API p95 response time, web request rate, active web connections, and web access/error logs. Open `http://localhost:8080` or `http://localhost:3000/v1` to generate traffic. The login form is disabled and anonymous Viewer access is enabled; Grafana is published only on localhost. In **Explore**, select Loki and query `{service="web"}` for web logs, or select Prometheus to query API and web metrics.
 
 
-Alloy collects stdout/stderr for the API, web, and Collector containers and sends it to Loki. The Collector exports API metrics for Prometheus to scrape; traces remain available in Collector logs:
+The web container writes Nginx access and error logs to a shared volume that Alloy reads and sends to Loki. Prometheus scrapes Nginx exporter metrics, including request rate and active connections. The Collector exports API metrics for Prometheus to scrape; traces remain available in Collector logs:
 
 
 ```bash
 docker compose -f compose.yml -f compose.monitoring.yml logs -f otel-collector
 ```
 
-Stop the stack with `docker compose -f compose.yml -f compose.monitoring.yml down`. Data is retained in named volumes; add `-v` to `down` only when you want to delete it. This local stack is for development: Alloy mounts the Docker socket to read container logs, and the published service ports are bound to localhost.
+Stop the stack with `docker compose -f compose.yml -f compose.monitoring.yml down`. Data is retained in named volumes; add `-v` to `down` only when you want to delete it. The Nginx status endpoint is restricted to the web container's loopback interface, and the log volume and exporter port are not published to the host. Published service ports are bound to localhost.
 
 
 ### Stress test

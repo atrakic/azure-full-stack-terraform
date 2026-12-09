@@ -14,6 +14,7 @@ ARG API_SCHEME=http
 ARG REFRESH_INTERVAL=5000
 ARG CORS_ORIGIN
 ARG APPLICATIONINSIGHTS_CONNECTION_STRING_JSON=null
+ARG ENABLE_LOKI_LOGGING=false
 
 ENV API_HOST=${API_HOST} \
     API_SCHEME=${API_SCHEME} \
@@ -22,6 +23,8 @@ ENV API_HOST=${API_HOST} \
     API_ENDPOINT=${API_ENDPOINT}
 
 USER root
+
+RUN mkdir -p /var/log/nginx-shared && chown nginx:nginx /var/log/nginx-shared
 
 COPY <<robots.txt <<developer.txt .
 User-agent: *
@@ -144,10 +147,24 @@ server {
     listen 8080;
     server_name _;
 
+    access_log /dev/stdout;
+    error_log /dev/stderr warn;
+$(if [ "${ENABLE_LOKI_LOGGING}" = "true" ]; then
+    printf "    access_log /var/log/nginx-shared/access.log;\n"
+    printf "    error_log /var/log/nginx-shared/error.log warn;\n"
+fi)
+
     location = /health {
         access_log off;
         default_type text/plain;
         return 200 "OK";
+    }
+
+    location = /nginx_status {
+        stub_status;
+        access_log off;
+        allow 127.0.0.1;
+        deny all;
     }
 
     location / {
