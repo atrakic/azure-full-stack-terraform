@@ -13,7 +13,7 @@ permissions:
 jobs:
   validate:
     name: "Validate stack (${{ github.ref_name }})"
-    uses: atrakic/terraform-test-workflow/.github/workflows/tf-reusable-workflow.yml@main
+    uses: atrakic/terraform-test-workflow@main
     with:
       terraform_version: ">= 1.0"
 

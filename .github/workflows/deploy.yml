@@ -23,11 +23,6 @@ env:
   ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
 
 jobs:
-  validate:
-    name: "Validate (${{ github.ref_name }})"
-    uses: atrakic/terraform-test-workflow/.github/workflows/tf-reusable-workflow.yml@main
-    with:
-      terraform_version: ">= 1.0"
 
   deploy:
     name: "Terraform Deploy (${{ github.ref_name }})"
