@@ -29,11 +29,18 @@ flowchart LR
     Plan --> API
 ```
 
-GitHub Actions authenticates to Azure, provisions the base resources, logs Docker in to ACR, builds tagged images, and deploys the Web Apps. Web Apps use system-assigned managed identities to pull images from ACR.
 
 ## Deployment
 
+### GitHub Actions
+
+[.github/workflows/deploy.yml](./.github/workflows/deploy.yml) Authenticates to Azure, provisions the base resources, logs Docker in to ACR, builds tagged images, and deploys the Web Apps. Web Apps use system-assigned managed identities to pull images from ACR.
+
+
+### Local
+
 ```bash
+az account show || az login
 terraform init
 terraform plan
 terraform apply
