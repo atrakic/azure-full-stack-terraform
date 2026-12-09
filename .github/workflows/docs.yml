@@ -23,7 +23,7 @@ jobs:
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.head.ref }}
 
@@ -31,25 +31,6 @@ jobs:
         uses: terraform-docs/gh-actions@v1.4.1
         with:
           working-dir: .
-          output-file: README.md
+          output-file: README.TF.md
           output-method: inject
           git-push: "true"
-          git-commit-message: "docs: auto-update terraform documentation"
-
-      - name: Render terraform docs for base module
-        uses: terraform-docs/gh-actions@v1.4.1
-        with:
-          working-dir: modules/base
-          output-file: README.md
-          output-method: inject
-          git-push: "true"
-          git-commit-message: "docs: auto-update terraform documentation for base module"
-
-      - name: Render terraform docs for app module
-        uses: terraform-docs/gh-actions@v1.4.1
-        with:
-          working-dir: modules/app
-          output-file: README.md
-          output-method: inject
-          git-push: "true"
-          git-commit-message: "docs: auto-update terraform documentation for app module"
