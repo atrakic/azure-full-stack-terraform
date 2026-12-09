@@ -13,9 +13,13 @@ permissions:
 jobs:
   validate:
     name: "Validate stack (${{ github.ref_name }})"
-    uses: atrakic/terraform-test-workflow@main
-    with:
-      terraform_version: ">= 1.0"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: atrakic/terraform-test-workflow@main
+        with:
+          working_directory: .
+          terraform_version: ">= 1.0"
 
   release:
     name: "Create GitHub Release (${{ github.ref_name }})"
@@ -24,7 +28,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
