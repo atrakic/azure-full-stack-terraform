@@ -4,7 +4,42 @@
 [![Terraform Docs](https://github.com/atrakic/azure-full-stack-terraform/actions/workflows/docs.yml/badge.svg)](https://github.com/atrakic/azure-full-stack-terraform/actions/workflows/docs.yml)
 [![license](https://img.shields.io/github/license/atrakic/azure-full-stack-terraform.svg)](https://github.com/atrakic/azure-full-stack-terraform/blob/main/LICENSE)
 
-> Example repo how to build and a deploy full stack project (API+frontEnd) on Azure Cloud with terraform.
+> Example of deploying a containerized API and web frontend to Azure App Service with Terraform.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser --> Web
+    Web -->|/api/v1| API
+    Web -->|pull image| ACR
+    API -->|pull image| ACR
+    Web -.-> AppInsights
+    API -.-> AppInsights
+
+    subgraph Azure
+        ACR["Container Registry"]
+        Web["Linux Web App<br/>Nginx"]
+        API["Linux Web App<br/>Go API"]
+        AppInsights["Application Insights"]
+        Plan["Linux App Service Plan<br/>Configurable SKU"]
+    end
+
+    Plan --> Web
+    Plan --> API
+```
+
+GitHub Actions authenticates to Azure, provisions the base resources, logs Docker in to ACR, builds tagged images, and deploys the Web Apps. Web Apps use system-assigned managed identities to pull images from ACR.
+
+## Deployment
+
+```bash
+terraform init
+terraform plan
+terraform apply
+```
+
+The GitHub Actions deployment workflow also provisions the base resources first and deploys container images tagged with the Git commit SHA.
 
 ![](./docs/screenshot.png)
 
@@ -40,21 +75,33 @@ No resources.
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
+| <a name="input_auth_settings_v2"></a> [auth\_settings\_v2](#input\_auth\_settings\_v2) | App Service Easy Auth v2 settings for the web app. | `map` | `{}` | no |
 | <a name="input_cors_origin"></a> [cors\_origin](#input\_cors\_origin) | Allowed CORS origin for the web frontend (e.g. https://myapp.azurewebsites.net). Leave empty to emit no Access-Control-Allow-Origin header (most restrictive). | `string` | `""` | no |
+| <a name="input_image_tag"></a> [image\_tag](#input\_image\_tag) | Immutable container image tag used for deployments. | `string` | `"latest"` | no |
 | <a name="input_location"></a> [location](#input\_location) | The Azure region where all resources will be deployed. | `string` | `"northeurope"` | no |
+| <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | Optional existing resource group name. If omitted, a resource group is created. | `string` | `null` | no |
+| <a name="input_service_plan_sku_name"></a> [service\_plan\_sku\_name](#input\_service\_plan\_sku\_name) | The App Service Plan SKU. | `string` | `"B2"` | no |
+| <a name="input_service_plan_worker_count"></a> [service\_plan\_worker\_count](#input\_service\_plan\_worker\_count) | The number of App Service Plan workers. | `number` | `1` | no |
 
 ## Outputs
 
 | Name | Description |
 |------|-------------|
 | <a name="output_api"></a> [api](#output\_api) | API service hostname and deployment details. |
+| <a name="output_azurerm_container_registry_name"></a> [azurerm\_container\_registry\_name](#output\_azurerm\_container\_registry\_name) | The name of the Azure Container Registry. |
 | <a name="output_location"></a> [location](#output\_location) | The location of the resource. |
 | <a name="output_web"></a> [web](#output\_web) | Web frontend hostname and deployment details. |
 <!-- END_TF_DOCS -->
 
+## Web App Authentication
+
+The web app supports App Service Easy Auth v2 for Microsoft Entra ID, Microsoft, Google, GitHub, Facebook, Apple, Twitter, Azure Static Web Apps, and custom OIDC providers.
+
+Use `auth_settings_v2` in `terraform.tfvars`; examples for all providers are included in [terraform.tfvars.example](./terraform.tfvars.example). Store provider secrets as App Service app settings and reference them by `*_PROVIDER_AUTHENTICATION_SECRET` setting name.
+
 ## CORS Configuration
 
-The web frontend proxies API requests through nginx (`/api` -> `API_URI`). Cross-Origin Resource Sharing (CORS) headers are baked into the nginx config at **Docker build time** via the `CORS_ORIGIN` build argument.
+The web frontend proxies API requests through nginx (`/api` -> API host). Cross-Origin Resource Sharing (CORS) headers are baked into the nginx config at **Docker build time** via the `CORS_ORIGIN` build argument.
 
 ### Behaviour
 
@@ -80,7 +127,9 @@ terraform apply -var='cors_origin=https://webXXXXX.azurewebsites.net'
 
 ```bash
 docker build \
-  --build-arg API_URI=https://api.example.com \
+  --build-arg API_HOST=api:3000 \
+  --build-arg API_SCHEME=http \
+  --build-arg API_ENDPOINT=/api/v1 \
   --build-arg CORS_ORIGIN=https://myapp.example.com \
   src/web/
 ```

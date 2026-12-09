@@ -22,11 +22,8 @@ variable "service_plan_id" {
 variable "acr_login_server" {
   description = "The login server URL of the Azure Container Registry."
 }
-variable "acr_admin_username" {
-  description = "The admin username for the Azure Container Registry."
-}
-variable "acr_admin_password" {
-  description = "The admin password for the Azure Container Registry."
+variable "acr_id" {
+  description = "The resource ID of the Azure Container Registry."
 }
 variable "dockerfile" {
   description = "Path to the Dockerfile used to build the Docker image."
@@ -297,6 +294,11 @@ variable "auth_settings_v2" {
     })), {})
   }))
   default = {}
+  description = <<-EOT
+    App Service Easy Auth v2 settings for the web app.
+    Configure one provider under a named auth setting and store secrets in App Service
+    settings, referenced by client_secret_setting_name or app_secret_setting_name.
+  EOT
 }
 
 variable "storage_shares_to_mount" {
@@ -325,10 +327,10 @@ resource "docker_registry_image" "this" {
 
 resource "docker_image" "this" {
   name = var.docker_image_name # "${data.azurerm_container_registry.acr.login_server}/${local.image_name}"
-  #keep_locally = false
+  keep_locally = false
 
   build {
-    no_cache   = true
+    no_cache   = false
     dockerfile = var.dockerfile
     context    = var.image_context
     build_arg  = var.build_args
@@ -357,8 +359,12 @@ resource "azurerm_linux_web_app" "this" {
   site_config {
     http2_enabled                           = var.site_config.http2_enabled
     container_registry_use_managed_identity = true
+    minimum_tls_version                     = var.site_config.minimum_tls_version
+    ftps_state                              = "FtpsOnly"
+    scm_minimum_tls_version                 = "1.3"
+    remote_debugging_enabled                = false
+    websockets_enabled                      = false
     always_on                               = var.site_config.always_on
-    ftps_state                              = var.site_config.ftps_state
     health_check_path                       = var.site_config.health_check_path
 
     dynamic "application_stack" {
@@ -664,12 +670,6 @@ resource "azurerm_linux_web_app" "this" {
     type = "SystemAssigned"
   }
 
-  lifecycle {
-    ignore_changes = [
-      site_config.0.application_stack
-    ]
-  }
-
   depends_on = [
     docker_registry_image.this
   ]
@@ -678,7 +678,7 @@ resource "azurerm_linux_web_app" "this" {
 }
 
 resource "azurerm_role_assignment" "this" {
-  scope                = var.resource_group_id
+  scope                = var.acr_id
   role_definition_name = "AcrPull"
   principal_id         = azurerm_linux_web_app.this.identity[0].principal_id
 }

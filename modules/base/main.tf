@@ -12,11 +12,47 @@ variable "name" {
   description = "The base name used for naming Azure resources."
 }
 
+variable "resource_group_name" {
+  description = "Optional existing resource group name. If omitted, a resource group is created."
+  type        = string
+  default     = null
+}
+
+variable "service_plan_sku_name" {
+  description = "The App Service Plan SKU."
+  type        = string
+  default     = "B2"
+
+  validation {
+    condition     = length(trimspace(var.service_plan_sku_name)) > 0
+    error_message = "service_plan_sku_name must not be empty."
+  }
+}
+
+variable "service_plan_worker_count" {
+  description = "The number of App Service Plan workers."
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.service_plan_worker_count >= 1 && var.service_plan_worker_count <= 10
+    error_message = "service_plan_worker_count must be between 1 and 10."
+  }
+}
+
 locals {
-  azurerm_resource_group_name = "${var.name}-rg"
+  azurerm_resource_group_name = coalesce(var.resource_group_name, "${var.name}-rg")
+  azurerm_resource_group_location = var.resource_group_name == null ? var.location : data.azurerm_resource_group.existing[0].location
+  azurerm_resource_group_id       = var.resource_group_name == null ? azurerm_resource_group.this[0].id : data.azurerm_resource_group.existing[0].id
+}
+
+data "azurerm_resource_group" "existing" {
+  count = var.resource_group_name == null ? 0 : 1
+  name  = var.resource_group_name
 }
 
 resource "azurerm_resource_group" "this" {
+  count    = var.resource_group_name == null ? 1 : 0
   name     = local.azurerm_resource_group_name
   location = var.location
   tags     = var.tags
@@ -24,45 +60,39 @@ resource "azurerm_resource_group" "this" {
 
 resource "azurerm_container_registry" "this" {
   name = "${var.name}reg" # alpha numeric characters only are allowed
-  # checkov:skip=CKV_AZURE_237: "Ensure dedicated data endpoints are enabled."
-  # checkov:skip=CKV_AZURE_167: "Ensure a retention policy is set to cleanup untagged manifests."
-  # checkov:skip=CKV_AZURE_164: "Ensures that ACR uses signed/trusted images"
-  # checkov:skip=CKV_AZURE_166: "Ensure container image quarantine, scan, and mark images verified"
-  # checkov:skip=CKV_AZURE_137:"Ensure ACR admin account is disabled"
-  # checkov:skip=CKV_AZURE_233: "Ensure Azure Container Registry (ACR) is zone redundant"
-  # checkov:skip=CKV_AZURE_139: "Ensure ACR set to disable public networking"
-  # checkov:skip=CKV_AZURE_165: "Ensure geo-replicated container registries to match multi-region container deployments."
-  resource_group_name = azurerm_resource_group.this.name
-  location            = azurerm_resource_group.this.location
+  resource_group_name = local.azurerm_resource_group_name
+  location            = local.azurerm_resource_group_location
   sku                 = "Standard"
-  admin_enabled       = true
+  admin_enabled       = false
   tags                = var.tags
 }
 
 resource "azurerm_service_plan" "this" {
   name                = "${var.name}-plan"
-  resource_group_name = azurerm_resource_group.this.name
-  location            = azurerm_resource_group.this.location
+  resource_group_name = local.azurerm_resource_group_name
+  location            = local.azurerm_resource_group_location
   os_type             = "Linux"
   # checkov:skip=CKV_AZURE_225:"Ensure the App Service Plan is zone redundant"
   # checkov:skip=CKV_AZURE_233: "Ensure Azure Container Registry (ACR) is zone redundant"
   # checkov:skip=CKV_AZURE_211:"Ensure App Service plan suitable for production use"
-  sku_name = "B2"
+  sku_name = var.service_plan_sku_name
   # checkov:skip=CKV_AZURE_212:"Ensure App Service has a minimum number of instances for failover"
-  worker_count = 1
+  worker_count = var.service_plan_worker_count
   tags         = var.tags
 }
 
 resource "azurerm_application_insights" "this" {
   name                = "${var.name}-appinsights"
-  location            = azurerm_resource_group.this.location
-  resource_group_name = azurerm_resource_group.this.name
+  location            = local.azurerm_resource_group_location
+  resource_group_name = local.azurerm_resource_group_name
   application_type    = "other"
 }
 
+# Outputs
+
 output "azurerm_resource_group_id" {
   description = "The ID of the Azure Resource Group."
-  value       = azurerm_resource_group.this.id
+  value       = local.azurerm_resource_group_id
 }
 
 output "azurerm_resource_group_name" {
@@ -80,16 +110,9 @@ output "azurerm_container_registry_login_server" {
   value       = azurerm_container_registry.this.login_server
 }
 
-output "azurerm_container_registry_admin_username" {
-  description = "The admin username of the Azure Container Registry."
-  sensitive   = true
-  value       = azurerm_container_registry.this.admin_username
-}
-
-output "azurerm_container_registry_admin_password" {
-  description = "The admin password of the Azure Container Registry."
-  sensitive   = true
-  value       = azurerm_container_registry.this.admin_password
+output "azurerm_container_registry_name" {
+  description = "The name of the Azure Container Registry."
+  value       = azurerm_container_registry.this.name
 }
 
 output "azurerm_service_plan_id" {

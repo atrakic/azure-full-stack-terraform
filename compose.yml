@@ -4,10 +4,14 @@ services:
       context: ./src/api
     container_name: api
     environment:
-      - FOO=bar
+      - LOCAL=true
   web:
     build:
       context: ./src/web
+      args:
+        API_HOST: api:3000
+        API_SCHEME: http
+        API_ENDPOINT: /api/v1
     container_name: web
     ports:
       - "8000:8080"

@@ -31,17 +31,54 @@ variable "location" {
   default     = "northeurope"
 }
 
+variable "resource_group_name" {
+  description = "Optional existing resource group name. If omitted, a resource group is created."
+  type        = string
+  default     = null
+}
+
 variable "cors_origin" {
   description = "Allowed CORS origin for the web frontend (e.g. https://myapp.azurewebsites.net). Leave empty to emit no Access-Control-Allow-Origin header (most restrictive)."
   type        = string
   default     = ""
+  validation {
+    condition     = var.cors_origin == "" || can(regex("^https://[^/]+$", var.cors_origin))
+    error_message = "cors_origin must be empty or an exact HTTPS origin without a path."
+  }
+}
+
+variable "image_tag" {
+  description = "Immutable container image tag used for deployments."
+  type        = string
+  default     = "latest"
+}
+
+variable "service_plan_sku_name" {
+  description = "The App Service Plan SKU."
+  type        = string
+  default     = "B2"
+}
+
+variable "service_plan_worker_count" {
+  description = "The number of App Service Plan workers."
+  type        = number
+  default     = 1
+}
+
+variable "auth_settings_v2" {
+  description = "App Service Easy Auth v2 settings for the web app."
+  type        = map(any)
+  default     = {}
 }
 
 locals {
   name = module.naming.resource_group.name_unique
   tags = merge(
     {
-      Workspace = terraform.workspace
+      Environment = terraform.workspace
+      Owner       = "atrakic"
+      Project     = "azure-linux-web-app"
+      ManagedBy   = "terraform"
     },
   )
 }
@@ -56,9 +93,12 @@ module "naming" {
 module "base" {
   source = "./modules/base"
 
-  location = var.location
-  name     = local.name
-  tags     = local.tags
+  location                  = var.location
+  name                      = local.name
+  tags                      = local.tags
+  resource_group_name       = var.resource_group_name
+  service_plan_sku_name     = var.service_plan_sku_name
+  service_plan_worker_count = var.service_plan_worker_count
 }
 
 module "api" {
@@ -69,14 +109,14 @@ module "api" {
   resource_group_id   = module.base.azurerm_resource_group_id
   resource_group_name = module.base.azurerm_resource_group_name
   image_context       = path.module
-  docker_image_name   = "${module.base.azurerm_container_registry_login_server}/${local.name}-api:latest"
-  dockerfile          = "${path.module}/api/Dockerfile"
+  docker_image_name   = "${module.base.azurerm_container_registry_login_server}/${local.name}-api:${var.image_tag}"
+  dockerfile          = "${path.module}/src/api/Dockerfile"
   service_plan_id     = module.base.azurerm_service_plan_id
   acr_login_server    = module.base.azurerm_container_registry_login_server
-  acr_admin_username  = module.base.azurerm_container_registry_admin_username
-  acr_admin_password  = module.base.azurerm_container_registry_admin_password
+  acr_id              = module.base.azurerm_container_registry_id
   site_config = {
     docker_registry_url = "https://${module.base.azurerm_container_registry_login_server}"
+    health_check_path   = "/health"
   }
   app_settings = {
     "WEBSITES_PORT"                         = "3000"
@@ -94,24 +134,26 @@ module "web" {
   resource_group_id   = module.base.azurerm_resource_group_id
   resource_group_name = module.base.azurerm_resource_group_name
   image_context       = path.module
-  docker_image_name   = "${module.base.azurerm_container_registry_login_server}/${local.name}-web:latest"
-  dockerfile          = "${path.module}/web/Dockerfile"
+  docker_image_name   = "${module.base.azurerm_container_registry_login_server}/${local.name}-web:${var.image_tag}"
+  dockerfile          = "${path.module}/src/web/Dockerfile"
   service_plan_id     = module.base.azurerm_service_plan_id
   acr_login_server    = module.base.azurerm_container_registry_login_server
-  acr_admin_username  = module.base.azurerm_container_registry_admin_username
-  acr_admin_password  = module.base.azurerm_container_registry_admin_password
+  acr_id              = module.base.azurerm_container_registry_id
   site_config = {
     docker_registry_url = "https://${module.base.azurerm_container_registry_login_server}"
+    health_check_path   = "/health"
   }
   app_settings = {
     "WEBSITES_PORT"                         = "8080"
     "APPLICATIONINSIGHTS_CONNECTION_STRING" = module.base.application_insights_connection_string
     "APPINSIGHTS_INSTRUMENTATIONKEY"        = module.base.application_insights_instrumentation_key
-    "API_URI"                               = "https://${module.api.default_hostname}"
   }
+  auth_settings_v2 = var.auth_settings_v2
   build_args = {
-    API_URI     = "https://${module.api.default_hostname}"
-    CORS_ORIGIN = var.cors_origin
+    API_HOST     = module.api.default_hostname
+    API_SCHEME   = "https"
+    API_ENDPOINT = "/api/v1"
+    CORS_ORIGIN  = var.cors_origin
   }
   tags = merge({ app = module.naming.function_app.name_unique }, local.tags)
 }
@@ -119,6 +161,11 @@ module "web" {
 output "location" {
   description = "The location of the resource."
   value       = var.location
+}
+
+output "azurerm_container_registry_name" {
+  description = "The name of the Azure Container Registry."
+  value       = module.base.azurerm_container_registry_name
 }
 
 output "api" {
@@ -134,5 +181,6 @@ output "web" {
   value = {
     tags             = local.tags
     default_hostname = module.web.default_hostname
+    cors             = var.cors_origin
   }
 }

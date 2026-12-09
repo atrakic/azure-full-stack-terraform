@@ -10,10 +10,12 @@ WORKDIR /usr/share/nginx/html
 
 ARG API_HOST=api:3000
 ARG API_ENDPOINT=/api/v1
+ARG API_SCHEME=http
 ARG REFRESH_INTERVAL=5000
 ARG CORS_ORIGIN
 
 ENV API_HOST=${API_HOST} \
+    API_SCHEME=${API_SCHEME} \
     REFRESH_INTERVAL=${REFRESH_INTERVAL} \
     CORS_ORIGIN=${CORS_ORIGIN} \
     API_ENDPOINT=${API_ENDPOINT}
@@ -122,6 +124,12 @@ server {
     listen 8080;
     server_name _;
 
+    location = /health {
+        access_log off;
+        default_type text/plain;
+        return 200 "OK";
+    }
+
     location / {
         root /usr/share/nginx/html;
         index index.html;
@@ -131,7 +139,7 @@ server {
     # Proxy /api/* to Go backend, stripping the /api prefix
     location /api/ {
         rewrite ^/api/(.*) /\$1 break;
-        proxy_pass         http://api_upstream;
+        proxy_pass         ${API_SCHEME}://api_upstream;
 
         # Required when proxying to Azure App Service HTTPS hostnames,
         # which need SNI to present the correct certificate.
@@ -159,7 +167,7 @@ fi)
 EOF
 
 HEALTHCHECK --interval=10s --timeout=10s --start-period=5s --retries=3 \
-    CMD wget -qO- http://localhost:8080/api || exit 1
+    CMD wget -qO- http://localhost:8080/health || exit 1
 
 EXPOSE 8080
 USER nginx
