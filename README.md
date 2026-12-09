@@ -113,6 +113,7 @@ To generate local API traffic and web access logs for the dashboard with `bash .
 
 <!-- BEGIN_TF_DOCS -->
 
+
 ## Requirements
 
 | Name | Version |
@@ -148,7 +149,7 @@ No resources.
 | <a name="input_cors_origin"></a> [cors\_origin](#input\_cors\_origin) | Allowed CORS origin for the web frontend (e.g. https://myapp.azurewebsites.net). Leave empty to emit no Access-Control-Allow-Origin header (most restrictive). | `string` | `""` | no |
 | <a name="input_image_tag"></a> [image\_tag](#input\_image\_tag) | Immutable container image tag used for deployments. | `string` | `"latest"` | no |
 | <a name="input_location"></a> [location](#input\_location) | The Azure region where all resources will be deployed. | `string` | `"northeurope"` | no |
-| <a name="input_monitoring_settings"></a> [monitoring\_settings](#input\_monitoring\_settings) | Monitoring resource configuration, including an optional OTLP Collector endpoint for API telemetry. | <pre>object({<br/>    enabled = bool<br/>    applications = map(object({<br/>      application_type = string<br/>    }))<br/>    otlp_collector_endpoint = optional(string)<br/>  })</pre> | `null` | no |
+| <a name="input_monitoring_settings"></a> [monitoring\_settings](#input\_monitoring\_settings) | Monitoring resource configuration and optional OTLP Collector endpoint for API telemetry. | <pre>object({<br/>    enabled = bool<br/>    applications = map(object({<br/>      application_type = string<br/>    }))<br/>    otlp_collector_endpoint = optional(string)<br/>  })</pre> | `null` | no |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | Optional existing resource group name. If omitted, a resource group is created. | `string` | `null` | no |
 | <a name="input_service_plans"></a> [service\_plans](#input\_service\_plans) | Optional per-app App Service Plan overrides; defaults are composed in root locals. | <pre>object({<br/>    api = object({<br/>      sku_name     = string<br/>      worker_count = number<br/>    })<br/>    web = object({<br/>      sku_name     = string<br/>      worker_count = number<br/>    })<br/>  })</pre> | `null` | no |
 
