@@ -3,8 +3,8 @@ services:
     build:
       context: ./src/api
     container_name: api
-    environment:
-      - LOCAL=true
+    ports:
+      - "127.0.0.1:3000:3000"
   web:
     build:
       context: ./src/web
@@ -14,6 +14,6 @@ services:
         API_ENDPOINT: /api/v1
     container_name: web
     ports:
-      - "8000:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       - api

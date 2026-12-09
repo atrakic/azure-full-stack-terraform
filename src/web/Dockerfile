@@ -13,6 +13,8 @@ ARG API_ENDPOINT=/api/v1
 ARG API_SCHEME=http
 ARG REFRESH_INTERVAL=5000
 ARG CORS_ORIGIN
+ARG APPLICATIONINSIGHTS_CONNECTION_STRING_JSON=null
+ARG ENABLE_LOKI_LOGGING=false
 
 ENV API_HOST=${API_HOST} \
     API_SCHEME=${API_SCHEME} \
@@ -21,6 +23,8 @@ ENV API_HOST=${API_HOST} \
     API_ENDPOINT=${API_ENDPOINT}
 
 USER root
+
+RUN mkdir -p /var/log/nginx-shared && chown nginx:nginx /var/log/nginx-shared
 
 COPY <<robots.txt <<developer.txt .
 User-agent: *
@@ -54,9 +58,28 @@ COPY <<EOF index.html
         </div>
     </div>
   </main>
+  <!-- Application Insights browser SDK -->
+  <!-- https://learn.microsoft.com/en-us/azure/azure-monitor/app/javascript-sdk?tabs=javascriptwebsdkloaderscript -->
+  <script src="https://js.monitor.azure.com/scripts/b/ai.2.min.js"></script>
+  <script src="telemetry.js"></script>
   <script src="sysinfo.js"></script>
 </body>
 </html>
+EOF
+
+RUN <<EOF cat > telemetry.js
+(function () {
+    const connectionString = ${APPLICATIONINSIGHTS_CONNECTION_STRING_JSON};
+    if (connectionString && window.Microsoft?.ApplicationInsights) {
+        const appInsights = new Microsoft.ApplicationInsights.ApplicationInsights({
+            config: { connectionString, enableAutoRouteTracking: true }
+        });
+        appInsights.loadAppInsights();
+        appInsights.trackPageView();
+    } else if (connectionString) {
+        console.warn('Application Insights browser SDK failed to load');
+    }
+})();
 EOF
 
 RUN <<EOF cat > sysinfo.js
@@ -124,10 +147,24 @@ server {
     listen 8080;
     server_name _;
 
+    access_log /dev/stdout;
+    error_log /dev/stderr warn;
+$(if [ "${ENABLE_LOKI_LOGGING}" = "true" ]; then
+    printf "    access_log /var/log/nginx-shared/access.log;\n"
+    printf "    error_log /var/log/nginx-shared/error.log warn;\n"
+fi)
+
     location = /health {
         access_log off;
         default_type text/plain;
         return 200 "OK";
+    }
+
+    location = /nginx_status {
+        stub_status;
+        access_log off;
+        allow 127.0.0.1;
+        deny all;
     }
 
     location / {
@@ -160,6 +197,7 @@ fi)
 
     # Swagger UI fetches /docs/swagger.json as an absolute path from the browser
     location /docs/ {
+        access_log off;
         proxy_pass http://api_upstream;
         proxy_set_header Host \$proxy_host;
     }

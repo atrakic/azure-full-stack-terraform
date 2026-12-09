@@ -1,6 +1,5 @@
 services:
   ci:
-    #image: curlimages/curl:latest
     image: alpine:latest
     container_name: ci
     tty: true
@@ -18,7 +17,7 @@ services:
           bash -x /tests/test.sh
         fi
     environment:
-      URI: http://web:8080/api/
+      URI: http://web:8080/api/v1
     volumes:
       - ./tests:/tests
     depends_on:

@@ -1,10 +1,16 @@
 MAKEFLAGS += --silent
 
+.DEFAULT_GOAL := help
+
 OPTIONS ?= --build --quiet-pull --force-recreate --no-color --remove-orphans
 APP ?= web
 
-.PHONY: all init test ci clean
-all:
+.PHONY: help deploy init apply console destroy graph output plan providers show validate get fmt version build ci test healthcheck release clean
+
+help: ## Show available targets
+	@awk 'BEGIN { FS = ":.*## " } /^[[:alnum:]_ -]+:.*## / { printf "  %-64s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+deploy: ## Format, validate, and plan Terraform
 	export ARM_CLIENT_SECRET="${ARM_CLIENT_SECRET:-fake-client-secret}"
 	export ARM_SUBSCRIPTION_ID="${ARM_SUBSCRIPTION_ID:-00000000-0000-0000-0000-000000000000}"
 	export ARM_CLIENT_ID="${ARM_CLIENT_ID:-00000000-0000-0000-0000-000000000000}"
@@ -14,32 +20,26 @@ all:
 	terraform validate
 	TF_LOG=${TF_LOG=:-debug} terraform plan
 
-## Initialize terraform remote state
-init:
+init: ## Initialize Terraform remote state
 	[ -d .terraform ] || terraform $@
 
-## Pass arguments through to terraform which require remote state
-apply console destroy graph plan output providers show validate: init
+apply console destroy graph plan output providers show validate: init ## Run a Terraform command that requires initialized state
 	terraform $@
 
-## Pass arguments through to terraform which do not require remote state
-get fmt version:
+get fmt version: ## Run a Terraform command without initialized state
 	terraform $@
 
-compose:
+build: ## Build and start the application
 	docker compose up $(OPTIONS) -d
 
-ci:
+ci test: ## Run Compose CI tests
 	COMPOSE_FILE=compose.yml:compose.ci.yml DOCKER_BUILDKIT=1 \
 							 docker compose up $(OPTIONS) --exit-code-from ci
 
-healthcheck:
+healthcheck: ## Show the application container health check
 	docker inspect $(APP) --format "{{ (index (.State.Health.Log) 0).Output }}"
 
-test:
-	[ -f ./test/test.sh ] && ./test/test.sh || true
-
-release: ## Release (eg. V=v0.0.1)
+release: ## Create and publish a release tag (eg. V=v0.0.1)
 	 @[ "$(V)" ] && [ ! -z "$(GITHUB_TOKEN)" ] \
 		 && read -p "Press enter to confirm and push tag $(V) to origin, <Ctrl+C> to abort ..." \
 		 && git tag $(V) -m "release: $(V)" \
@@ -51,8 +51,7 @@ release: ## Release (eg. V=v0.0.1)
 				https://api.github.com/repos/atrakic/$(shell basename $$PWD)/releases \
 				-d "{\"tag_name\":\"$(V)\",\"generate_release_notes\":true}"
 
-clean:
-	docker-compose down --remove-orphans -v --rmi local
+clean: ## Remove local containers, images, and Terraform state
+	docker compose -f compose.yml -f compose.monitoring.yml rm -sf web-metrics
+	docker compose -f compose.yml -f compose.monitoring.yml down --remove-orphans -v --rmi local
 	rm -rf .terraform *.tfstate
-
--include include.mk

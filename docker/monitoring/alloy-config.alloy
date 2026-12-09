@@ -1,0 +1,13 @@
+loki.source.file "web" {
+	targets = [
+		{__path__ = "/var/log/nginx-shared/access.log", job = "nginx", log_type = "access", service = "web"},
+		{__path__ = "/var/log/nginx-shared/error.log", job = "nginx", log_type = "error", service = "web"},
+	]
+	forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}
