@@ -4,7 +4,8 @@
 #   --build-arg API_ENDPOINT=/api/v2 \
 #   --build-arg CORS_ORIGIN=https://myapp.example.com .
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+# FROM nginx/nginx-unprivileged:stable-alpine
+FROM nginx/nginx-unprivileged:alpine3.24-otel
 LABEL org.opencontainers.image.source="https://github.com/atrakic/azure-full-stack-terraform"
 WORKDIR /usr/share/nginx/html
 
@@ -58,8 +59,6 @@ COPY <<EOF index.html
         </div>
     </div>
   </main>
-  <!-- Application Insights browser SDK -->
-  <!-- https://learn.microsoft.com/en-us/azure/azure-monitor/app/javascript-sdk?tabs=javascriptwebsdkloaderscript -->
   <script src="https://js.monitor.azure.com/scripts/b/ai.2.min.js"></script>
   <script src="telemetry.js"></script>
   <script src="sysinfo.js"></script>
@@ -67,6 +66,8 @@ COPY <<EOF index.html
 </html>
 EOF
 
+# Application Insights browser SDK -
+# https://learn.microsoft.com/en-us/azure/azure-monitor/app/javascript-sdk?tabs=javascriptwebsdkloaderscript
 RUN <<EOF cat > telemetry.js
 (function () {
     const connectionString = ${APPLICATIONINSIGHTS_CONNECTION_STRING_JSON};
@@ -194,7 +195,6 @@ $(if [ -n "${CORS_ORIGIN}" ]; then
     printf "        add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range' always;\n"
 fi)
     }
-
     # Swagger UI fetches /docs/swagger.json as an absolute path from the browser
     location /docs/ {
         access_log off;
