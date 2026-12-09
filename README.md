@@ -19,8 +19,8 @@ flowchart LR
 
     subgraph Azure
         ACR["Container Registry"]
-        Web["Linux Web App<br/>Nginx"]
-        API["Linux Web App<br/>Go API"]
+        Web["Linux Web App<br/>Static app (OIDC**)"]
+        API["Linux Web App<br/>API"]
         AppInsights["Application Insights"]
         Plan["Linux App Service Plan<br/>Configurable SKU"]
     end
@@ -80,8 +80,8 @@ No resources.
 | <a name="input_image_tag"></a> [image\_tag](#input\_image\_tag) | Immutable container image tag used for deployments. | `string` | `"latest"` | no |
 | <a name="input_location"></a> [location](#input\_location) | The Azure region where all resources will be deployed. | `string` | `"northeurope"` | no |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | Optional existing resource group name. If omitted, a resource group is created. | `string` | `null` | no |
-| <a name="input_service_plan_sku_name"></a> [service\_plan\_sku\_name](#input\_service\_plan\_sku\_name) | The App Service Plan SKU. | `string` | `"B2"` | no |
-| <a name="input_service_plan_worker_count"></a> [service\_plan\_worker\_count](#input\_service\_plan\_worker\_count) | The number of App Service Plan workers. | `number` | `1` | no |
+| <a name="input_container_registry"></a> [container\_registry](#input\_container\_registry) | Container Registry configuration. | `object` | `{ sku_name = "Standard", geo_replication_location = null }` | no |
+| <a name="input_service_plan"></a> [service\_plan](#input\_service\_plan) | App Service Plan configuration. | `object` | `{ sku_name = "B2", worker_count = 1 }` | no |
 
 ## Outputs
 

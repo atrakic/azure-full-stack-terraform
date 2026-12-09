@@ -37,6 +37,23 @@ variable "resource_group_name" {
   default     = null
 }
 
+variable "container_registry" {
+  description = "Container Registry configuration."
+  type = object({
+    sku_name                  = string
+    geo_replication_location = string
+  })
+  default = {
+    sku_name                  = "Standard"
+    geo_replication_location = null
+  }
+
+  validation {
+    condition     = contains(["Basic", "Standard", "Premium"], var.container_registry.sku_name)
+    error_message = "container_registry.sku_name must be Basic, Standard, or Premium."
+  }
+}
+
 variable "cors_origin" {
   description = "Allowed CORS origin for the web frontend (e.g. https://myapp.azurewebsites.net). Leave empty to emit no Access-Control-Allow-Origin header (most restrictive)."
   type        = string
@@ -53,16 +70,21 @@ variable "image_tag" {
   default     = "latest"
 }
 
-variable "service_plan_sku_name" {
-  description = "The App Service Plan SKU."
-  type        = string
-  default     = "B2"
-}
+variable "service_plan" {
+  description = "App Service Plan configuration."
+  type = object({
+    sku_name      = string
+    worker_count = number
+  })
+  default = {
+    sku_name      = "B2"
+    worker_count = 1
+  }
 
-variable "service_plan_worker_count" {
-  description = "The number of App Service Plan workers."
-  type        = number
-  default     = 1
+  validation {
+    condition     = var.service_plan.worker_count >= 1 && var.service_plan.worker_count <= 10
+    error_message = "service_plan.worker_count must be between 1 and 10."
+  }
 }
 
 variable "auth_settings_v2" {
@@ -93,12 +115,14 @@ module "naming" {
 module "base" {
   source = "./modules/base"
 
-  location                  = var.location
-  name                      = local.name
-  tags                      = local.tags
-  resource_group_name       = var.resource_group_name
-  service_plan_sku_name     = var.service_plan_sku_name
-  service_plan_worker_count = var.service_plan_worker_count
+  location                     = var.location
+  name                         = local.name
+  tags                         = local.tags
+  resource_group_name          = var.resource_group_name
+  acr_geo_replication_location = var.container_registry.geo_replication_location
+  acr_sku_name                 = var.container_registry.sku_name
+  service_plan_sku_name        = var.service_plan.sku_name
+  service_plan_worker_count    = var.service_plan.worker_count
 }
 
 module "api" {

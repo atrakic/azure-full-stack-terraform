@@ -361,7 +361,7 @@ resource "azurerm_linux_web_app" "this" {
   site_config {
     http2_enabled                           = var.site_config.http2_enabled
     container_registry_use_managed_identity = true
-    minimum_tls_version                     = var.site_config.minimum_tls_version
+    minimum_tls_version                     = "1.3"
     ftps_state                              = "FtpsOnly"
     scm_minimum_tls_version                 = "1.3"
     remote_debugging_enabled                = false
