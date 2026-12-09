@@ -16,9 +16,4 @@ provider "azurerm" {
 }
 
 provider "docker" {
-  registry_auth {
-    address  = var.acr_login_server   # data.azurerm_container_registry.acr.login_server
-    username = var.acr_admin_username # data.azurerm_container_registry.acr.admin_username
-    password = var.acr_admin_password # data.azurerm_container_registry.acr.admin_password
-  }
 }

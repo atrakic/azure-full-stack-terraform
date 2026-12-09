@@ -1,0 +1,123 @@
+name: Deploy
+
+on:
+  #push:
+  #  tags:
+  #    - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Image tag to deploy (defaults to git SHA)'
+        required: false
+        default: 'latest'
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  TF_VERSION: ">= 1.0"
+  ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+  ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+  ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+
+jobs:
+  validate:
+    name: "Validate (${{ github.ref_name }})"
+    uses: atrakic/terraform-test-workflow/.github/workflows/tf-reusable-workflow.yml@main
+    with:
+      terraform_version: ">= 1.0"
+
+  deploy:
+    name: "Terraform Deploy (${{ github.ref_name }})"
+    runs-on: ubuntu-latest
+    needs: validate
+    environment: production
+    outputs:
+      api: ${{ steps.outputs.outputs.api }}
+      web: ${{ steps.outputs.outputs.web }}
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.7.0"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Azure CLI login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.ARM_CLIENT_ID }}
+          tenant-id: ${{ secrets.ARM_TENANT_ID }}
+          subscription-id: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Provision base infrastructure
+        run: terraform apply -target=module.base -auto-approve -input=false
+
+      - name: Authenticate Docker to ACR
+        run: |
+          ACR_NAME=$(terraform output -raw azurerm_container_registry_name)
+          az acr login --name "$ACR_NAME"
+
+      - name: Terraform Plan
+        id: plan
+        run: |
+          terraform plan \
+            -var="cors_origin=${{ secrets.CORS_ORIGIN }}" \
+            -var="image_tag=${{ github.sha }}" \
+            -out=tfplan \
+            -input=false
+        continue-on-error: false
+
+      - name: Terraform Apply
+        run: |
+          terraform apply \
+            -input=false \
+            -auto-approve \
+            tfplan
+
+      - name: Output endpoints
+        id: outputs
+        run: |
+          echo "api=https://$(terraform output -raw api | jq -r '.default_hostname')" >> $GITHUB_OUTPUT
+          echo "web=https://$(terraform output -raw web | jq -r '.default_hostname')" >> $GITHUB_OUTPUT
+
+      - name: Print endpoints
+        run: |
+          echo "### Deployed endpoints " >> $GITHUB_STEP_SUMMARY
+          echo "| Service | URL |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|-----|" >> $GITHUB_STEP_SUMMARY
+          echo "| API | ${{ steps.outputs.outputs.api }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Web | ${{ steps.outputs.outputs.web }} |" >> $GITHUB_STEP_SUMMARY
+
+  smoke-test:
+    name: "Smoke Test"
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Wait for services
+        run: sleep 30
+
+      - name: Run smoke tests
+        env:
+          API_URL: ${{ needs.deploy.outputs.api }}
+          WEB_URL: ${{ needs.deploy.outputs.web }}
+        run: |
+          curl --fail --retry 5 --retry-delay 10 "${API_URL}/health" || exit 1
+          curl --fail --retry 5 --retry-delay 10 "${WEB_URL}" || exit 1

@@ -1,2 +1,78 @@
 # terraform.tfvars
 # location = westeurope
+# resource_group_name = "my-existing-rg"
+
+# For production deployments:
+service_plan_sku_name     = "P1v3"
+service_plan_worker_count = 2
+
+# App Service Easy Auth v2 examples (configure only the provider you use).
+# auth_settings_v2 = {
+#   active_directory = {
+#     auth_enabled           = true
+#     require_authentication = true
+#     default_provider       = "azureactivedirectory"
+#     active_directory_v2 = {
+#       client_id                  = "00000000-0000-0000-0000-000000000000"
+#       tenant_auth_endpoint       = "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0"
+#       client_secret_setting_name = "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET"
+#     }
+#   }
+#   microsoft = {
+#     auth_enabled = true
+#     microsoft_v2 = {
+#       client_id                  = "00000000-0000-0000-0000-000000000000"
+#       client_secret_setting_name = "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET"
+#     }
+#   }
+#   google = {
+#     auth_enabled = true
+#     google_v2 = {
+#       client_id                  = "google-client-id"
+#       client_secret_setting_name = "GOOGLE_PROVIDER_AUTHENTICATION_SECRET"
+#     }
+#   }
+#   github = {
+#     auth_enabled = true
+#     github_v2 = {
+#       client_id                  = "github-client-id"
+#       client_secret_setting_name = "GITHUB_PROVIDER_AUTHENTICATION_SECRET"
+#     }
+#   }
+#   facebook = {
+#     auth_enabled = true
+#     facebook_v2 = {
+#       app_id                  = "facebook-app-id"
+#       app_secret_setting_name = "FACEBOOK_PROVIDER_AUTHENTICATION_SECRET"
+#     }
+#   }
+#   apple = {
+#     auth_enabled = true
+#     apple_v2 = {
+#       client_id                  = "com.example.app"
+#       client_secret_setting_name = "APPLE_PROVIDER_AUTHENTICATION_SECRET"
+#     }
+#   }
+#   twitter = {
+#     auth_enabled = true
+#     twitter_v2 = {
+#       consumer_key                 = "twitter-consumer-key"
+#       consumer_secret_setting_name = "TWITTER_PROVIDER_AUTHENTICATION_SECRET"
+#     }
+#   }
+#   azure_static_web_app = {
+#     auth_enabled = true
+#     azure_static_web_app_v2 = {
+#       client_id = "static-web-app-client-id"
+#     }
+#   }
+#   custom_oidc = {
+#     auth_enabled = true
+#     custom_oidc_v2 = {
+#       name                          = "custom"
+#       client_id                     = "custom-client-id"
+#       client_secret_setting_name    = "CUSTOM_PROVIDER_AUTHENTICATION_SECRET"
+#       openid_configuration_endpoint = "https://identity.example.com/.well-known/openid-configuration"
+#     }
+#   }
+# }
