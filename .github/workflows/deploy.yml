@@ -23,6 +23,15 @@ env:
   ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
 
 jobs:
+  validate:
+    name: "Validate (${{ github.ref_name }})"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: atrakic/terraform-test-workflow@main
+        with:
+          working_directory: .
+          terraform_version: ">= 1.0"
 
   deploy:
     name: "Terraform Deploy (${{ github.ref_name }})"
