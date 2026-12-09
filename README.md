@@ -76,12 +76,12 @@ No resources.
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
 | <a name="input_auth_settings_v2"></a> [auth\_settings\_v2](#input\_auth\_settings\_v2) | App Service Easy Auth v2 settings for the web app. | `map(any)` | `{}` | no |
+| <a name="input_container_registry"></a> [container\_registry](#input\_container\_registry) | Container Registry configuration. | <pre>object({<br/>    sku_name                  = string<br/>    geo_replication_location = string<br/>  })</pre> | <pre>{<br/>  "geo_replication_location": null,<br/>  "sku_name": "Standard"<br/>}</pre> | no |
 | <a name="input_cors_origin"></a> [cors\_origin](#input\_cors\_origin) | Allowed CORS origin for the web frontend (e.g. https://myapp.azurewebsites.net). Leave empty to emit no Access-Control-Allow-Origin header (most restrictive). | `string` | `""` | no |
 | <a name="input_image_tag"></a> [image\_tag](#input\_image\_tag) | Immutable container image tag used for deployments. | `string` | `"latest"` | no |
 | <a name="input_location"></a> [location](#input\_location) | The Azure region where all resources will be deployed. | `string` | `"northeurope"` | no |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | Optional existing resource group name. If omitted, a resource group is created. | `string` | `null` | no |
-| <a name="input_container_registry"></a> [container\_registry](#input\_container\_registry) | Container Registry configuration. | `object` | `{ sku_name = "Standard", geo_replication_location = null }` | no |
-| <a name="input_service_plan"></a> [service\_plan](#input\_service\_plan) | App Service Plan configuration. | `object` | `{ sku_name = "B2", worker_count = 1 }` | no |
+| <a name="input_service_plan"></a> [service\_plan](#input\_service\_plan) | App Service Plan configuration. | <pre>object({<br/>    sku_name      = string<br/>    worker_count = number<br/>  })</pre> | <pre>{<br/>  "sku_name": "B2",<br/>  "worker_count": 1<br/>}</pre> | no |
 
 ## Outputs
 
