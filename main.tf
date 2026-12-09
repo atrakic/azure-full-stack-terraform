@@ -70,21 +70,19 @@ variable "image_tag" {
   default     = "latest"
 }
 
-variable "service_plan" {
-  description = "App Service Plan configuration."
+variable "service_plans" {
+  description = "Optional per-app App Service Plan overrides; defaults are composed in root locals."
   type = object({
-    sku_name      = string
-    worker_count = number
+    api = object({
+      sku_name     = string
+      worker_count = number
+    })
+    web = object({
+      sku_name     = string
+      worker_count = number
+    })
   })
-  default = {
-    sku_name      = "B2"
-    worker_count = 1
-  }
-
-  validation {
-    condition     = var.service_plan.worker_count >= 1 && var.service_plan.worker_count <= 10
-    error_message = "service_plan.worker_count must be between 1 and 10."
-  }
+  default = null
 }
 
 variable "auth_settings_v2" {
@@ -115,6 +113,16 @@ variable "monitoring_settings" {
 
 locals {
   name = module.naming.resource_group.name_unique
+  service_plans = var.service_plans == null ? {
+    api = {
+      sku_name      = "B2"
+      worker_count = 1
+    }
+    web = {
+      sku_name      = "B2"
+      worker_count = 1
+    }
+  } : var.service_plans
   monitoring_settings = var.monitoring_settings == null ? {
     enabled = true
     applications = {
@@ -152,8 +160,6 @@ module "base" {
   resource_group_name          = var.resource_group_name
   acr_geo_replication_location = var.container_registry.geo_replication_location
   acr_sku_name                 = var.container_registry.sku_name
-  service_plan_sku_name        = var.service_plan.sku_name
-  service_plan_worker_count    = var.service_plan.worker_count
 }
 
 module "monitoring" {
@@ -175,7 +181,7 @@ module "api" {
   image_context       = path.module
   docker_image_name   = "${module.base.azurerm_container_registry_login_server}/${local.name}-api:${var.image_tag}"
   dockerfile          = "${path.module}/src/api/Dockerfile"
-  service_plan_id     = module.base.azurerm_service_plan_id
+  service_plan_settings = local.service_plans.api
   acr_id              = module.base.azurerm_container_registry_id
   site_config = {
     docker_registry_url = "https://${module.base.azurerm_container_registry_login_server}"
@@ -201,7 +207,7 @@ module "web" {
   image_context       = path.module
   docker_image_name   = "${module.base.azurerm_container_registry_login_server}/${local.name}-web:${var.image_tag}"
   dockerfile          = "${path.module}/src/web/Dockerfile"
-  service_plan_id     = module.base.azurerm_service_plan_id
+  service_plan_settings = local.service_plans.web
   acr_id              = module.base.azurerm_container_registry_id
   site_config = {
     docker_registry_url = "https://${module.base.azurerm_container_registry_login_server}"
@@ -238,7 +244,6 @@ output "azurerm_container_registry_name" {
 output "api" {
   description = "API service hostname and deployment details."
   value = {
-    tags             = local.tags
     default_hostname = module.api.default_hostname
   }
 }
@@ -246,7 +251,6 @@ output "api" {
 output "web" {
   description = "Web frontend hostname and deployment details."
   value = {
-    tags             = local.tags
     default_hostname = module.web.default_hostname
     cors             = var.cors_origin
   }

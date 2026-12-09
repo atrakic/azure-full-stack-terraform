@@ -4,7 +4,7 @@
 [![Terraform Docs](https://github.com/atrakic/azure-full-stack-terraform/actions/workflows/docs.yml/badge.svg)](https://github.com/atrakic/azure-full-stack-terraform/actions/workflows/docs.yml)
 [![license](https://img.shields.io/github/license/atrakic/azure-full-stack-terraform.svg)](https://github.com/atrakic/azure-full-stack-terraform/blob/main/LICENSE)
 
-> Example of deploying a containerized API and web frontend to Azure App Service with Terraform.
+> Highly configurable terraform module for deploying containerized workload with Azure App Service.
 
 ## Architecture
 
@@ -12,29 +12,31 @@
 flowchart LR
     Browser --> Web
     Web -->|/api/v1| API
-    Web -->|pull image| ACR
-    API -->|pull image| ACR
+    Web -.->|pull image| ACR
+    API -.->|pull image| ACR
     Web -.-> WebInsights
     API -.-> ApiInsights
-    WebInsights --> Logs
-    ApiInsights --> Logs
+    WebInsights -.-> Logs
+    ApiInsights -.-> Logs
 
     subgraph Azure
         ACR["Container Registry"]
-        Web["Linux Web App<br/>Static app (OIDC**)"]
+        Web["Linux Web App<br/>Static app(OIDC)"]
         API["Linux Web App<br/>API"]
         WebInsights["Web Application Insights"]
         ApiInsights["API Application Insights"]
-        Logs["Shared Log Analytics Workspace<br/>30-day retention"]
-        Plan["Linux App Service Plan<br/>Configurable SKU"]
+        Logs["Shared Log Analytics Workspace"]
+        ApiPlan["API Linux App Service Plan"]
+        WebPlan["Web Linux App Service Plan"]
     end
 
-    Plan --> Web
-    Plan --> API
+    ApiPlan -.-> API
+    WebPlan -.-> Web
 ```
 
 API and web telemetry have separate Application Insights resources for service-level filtering and alerting, but share one Log Analytics workspace to keep workspace count and retention configuration simple. Workspace ingestion is the primary ongoing monitoring cost; the 30-day retention setting avoids longer-than-needed storage. The Go API and Nginx container still need application-level instrumentation to emit useful traces and metrics; setting the connection string alone does not instrument either process.
 
+The API and web apps each use a dedicated Linux App Service Plan, configured independently through `service_plans` in the root module. This allows per-service SKU and worker-count changes and separates their compute scaling; each plan incurs separate App Service Plan costs.
 
 ## Deployment
 
@@ -96,7 +98,7 @@ No resources.
 | <a name="input_location"></a> [location](#input\_location) | The Azure region where all resources will be deployed. | `string` | `"northeurope"` | no |
 | <a name="input_monitoring_settings"></a> [monitoring\_settings](#input\_monitoring\_settings) | Monitoring resource configuration. | <pre>object({<br/>    enabled = bool<br/>    applications = map(object({<br/>      application_type = string<br/>    }))<br/>  })</pre> | `null` | no |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | Optional existing resource group name. If omitted, a resource group is created. | `string` | `null` | no |
-| <a name="input_service_plan"></a> [service\_plan](#input\_service\_plan) | App Service Plan configuration. | <pre>object({<br/>    sku_name      = string<br/>    worker_count = number<br/>  })</pre> | <pre>{<br/>  "sku_name": "B2",<br/>  "worker_count": 1<br/>}</pre> | no |
+| <a name="input_service_plans"></a> [service\_plans](#input\_service\_plans) | Optional API and web App Service Plan overrides. When unset, root locals configure both with `B2` and 1 worker. Each app module validates its own plan settings. | <pre>object({<br/>    api = object({ sku_name = string, worker_count = number })<br/>    web = object({ sku_name = string, worker_count = number })<br/>  })</pre> | `null` | no |
 
 ## Outputs
 
