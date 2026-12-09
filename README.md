@@ -38,6 +38,8 @@ flowchart LR
 
 ### Monitoring
 
+![](./docs/monitoring.png)
+
 Terraform creates separate Application Insights resources for API and web telemetry, sharing one Log Analytics workspace. The Go API exports HTTP traces and metrics over OTLP. Azure Monitor uses delta metric temporality; the local Compose stack overrides this to cumulative for Prometheus. Set `monitoring_settings.otlp_collector_endpoint` to a reachable OTLP Collector; configure it with endpoints from an OTLP-enabled Application Insights resource or DCR. The collector's managed identity needs the **Monitoring Metrics Publisher** role on the DCR. Terraform does not provision this collector or the OTLP ingestion setup.
 
 See the [Azure Monitor OTLP ingestion guide](https://learn.microsoft.com/en-us/azure/azure-monitor/containers/opentelemetry-protocol-ingestion) for details. The web dashboard uses the Application Insights JavaScript SDK for page views, fetch dependencies, and JavaScript errors. Its connection string is embedded in the static image at build time and is a public identifier, not a secret.
