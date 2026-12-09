@@ -24,7 +24,6 @@ No modules.
 
 | Name | Type |
 |------|------|
-| [azurerm_application_insights.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/application_insights) | resource |
 | [azurerm_container_registry.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_registry) | resource |
 | [azurerm_resource_group.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/resource_group) | resource |
 | [azurerm_service_plan.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/service_plan) | resource |
@@ -47,8 +46,6 @@ No modules.
 
 | Name | Description |
 |------|-------------|
-| <a name="output_application_insights_connection_string"></a> [application\_insights\_connection\_string](#output\_application\_insights\_connection\_string) | The connection string for Application Insights. |
-| <a name="output_application_insights_instrumentation_key"></a> [application\_insights\_instrumentation\_key](#output\_application\_insights\_instrumentation\_key) | The instrumentation key for Application Insights. |
 | <a name="output_azurerm_container_registry_id"></a> [azurerm\_container\_registry\_id](#output\_azurerm\_container\_registry\_id) | The ID of the Azure Container Registry. |
 | <a name="output_azurerm_container_registry_login_server"></a> [azurerm\_container\_registry\_login\_server](#output\_azurerm\_container\_registry\_login\_server) | The login server URL of the Azure Container Registry. |
 | <a name="output_azurerm_container_registry_name"></a> [azurerm\_container\_registry\_name](#output\_azurerm\_container\_registry\_name) | The name of the Azure Container Registry. |
