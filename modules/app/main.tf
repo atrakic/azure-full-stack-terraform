@@ -18,9 +18,22 @@ variable "docker_image_name" {
   description = "The fully qualified Docker image name including registry and tag."
   type        = string
 }
-variable "service_plan_id" {
-  description = "The ID of the Azure App Service Plan."
-  type        = string
+variable "service_plan_settings" {
+  description = "SKU and worker count for this app's dedicated App Service Plan."
+  type = object({
+    sku_name     = string
+    worker_count = number
+  })
+
+  validation {
+    condition     = length(trimspace(var.service_plan_settings.sku_name)) > 0
+    error_message = "service_plan_settings.sku_name must not be empty."
+  }
+
+  validation {
+    condition     = var.service_plan_settings.worker_count >= 1 && var.service_plan_settings.worker_count <= 10
+    error_message = "service_plan_settings.worker_count must be between 1 and 10."
+  }
 }
 variable "acr_id" {
   description = "The resource ID of the Azure Container Registry."
@@ -339,6 +352,18 @@ resource "docker_image" "this" {
   }
 }
 
+resource "azurerm_service_plan" "this" {
+  name                = "${var.name}-plan"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+  os_type             = "Linux"
+  # checkov:skip=CKV_AZURE_225:"Ensure the App Service Plan is zone redundant"
+  # checkov:skip=CKV_AZURE_211:"Ensure App Service plan suitable for production use"
+  sku_name     = var.service_plan_settings.sku_name
+  worker_count = var.service_plan_settings.worker_count
+  tags         = var.tags
+}
+
 resource "azurerm_linux_web_app" "this" {
   name = var.name
 
@@ -355,7 +380,7 @@ resource "azurerm_linux_web_app" "this" {
 
   resource_group_name = var.resource_group_name
   location            = var.location
-  service_plan_id     = var.service_plan_id
+  service_plan_id     = azurerm_service_plan.this.id
   https_only          = true
 
   site_config {

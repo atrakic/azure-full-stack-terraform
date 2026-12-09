@@ -37,28 +37,6 @@ variable "acr_sku_name" {
   }
 }
 
-variable "service_plan_sku_name" {
-  description = "The App Service Plan SKU."
-  type        = string
-  default     = "B2"
-
-  validation {
-    condition     = length(trimspace(var.service_plan_sku_name)) > 0
-    error_message = "service_plan_sku_name must not be empty."
-  }
-}
-
-variable "service_plan_worker_count" {
-  description = "The number of App Service Plan workers."
-  type        = number
-  default     = 1
-
-  validation {
-    condition     = var.service_plan_worker_count >= 1 && var.service_plan_worker_count <= 10
-    error_message = "service_plan_worker_count must be between 1 and 10."
-  }
-}
-
 locals {
   azurerm_resource_group_name = coalesce(var.resource_group_name, "${var.name}-rg")
   azurerm_resource_group_location = var.resource_group_name == null ? var.location : data.azurerm_resource_group.existing[0].location
@@ -121,20 +99,6 @@ resource "azurerm_container_registry" "this" {
   tags = var.tags
 }
 
-resource "azurerm_service_plan" "this" {
-  name                = "${var.name}-plan"
-  resource_group_name = local.azurerm_resource_group_name
-  location            = local.azurerm_resource_group_location
-  os_type             = "Linux"
-  # checkov:skip=CKV_AZURE_225:"Ensure the App Service Plan is zone redundant"
-  # checkov:skip=CKV_AZURE_233: "Ensure Azure Container Registry (ACR) is zone redundant"
-  # checkov:skip=CKV_AZURE_211:"Ensure App Service plan suitable for production use"
-  sku_name = var.service_plan_sku_name
-  # checkov:skip=CKV_AZURE_212:"Ensure App Service has a minimum number of instances for failover"
-  worker_count = var.service_plan_worker_count
-  tags         = var.tags
-}
-
 # Outputs
 
 output "azurerm_resource_group_id" {
@@ -160,9 +124,4 @@ output "azurerm_container_registry_login_server" {
 output "azurerm_container_registry_name" {
   description = "The name of the Azure Container Registry."
   value       = azurerm_container_registry.this.name
-}
-
-output "azurerm_service_plan_id" {
-  description = "The ID of the Azure App Service Plan."
-  value       = azurerm_service_plan.this.id
 }

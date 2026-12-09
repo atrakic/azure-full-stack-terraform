@@ -58,14 +58,13 @@ The project uses a modular Terraform structure:
 1. **Base Module** (`modules/base/`): Creates foundational Azure resources
    - Resource Group
    - Container Registry
-   - App Service Plan
-   - Application Insights
-
-2. **App Module** (`modules/app/`): Deploys containerized applications
+2. **App Module** (`modules/app/`): Deploys containerized applications and their app-specific configuration
    - Builds and pushes Docker images
+   - Creates a dedicated configurable Linux App Service Plan for each app
    - Creates Azure Linux Web Apps
    - Configures managed identity and ACR pull access
    - Handles app settings and authentication
+3. **Monitoring Module** (`modules/monitoring/`): Creates shared Log Analytics and per-application Application Insights resources
 
 ### Building and Testing
 

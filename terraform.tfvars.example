@@ -14,11 +14,18 @@ monitoring_settings = {
 }
 
 
-# For production deployments:
-service_plan = {
-  sku_name      = "P1v3"
-  worker_count = 2
-}
+# App Service Plans are independent so each app can scale separately.
+# For production, configure each plan for its workload:
+#service_plans = {
+#  api = {
+#    sku_name      = "P1v3"
+#    worker_count = 2
+#  }
+#  web = {
+#    sku_name      = "P1v3"
+#    worker_count = 2
+#  }
+#}
 
 container_registry = {
   sku_name                  = "Standard"
