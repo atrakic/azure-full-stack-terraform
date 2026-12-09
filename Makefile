@@ -52,5 +52,6 @@ release: ## Create and publish a release tag (eg. V=v0.0.1)
 				-d "{\"tag_name\":\"$(V)\",\"generate_release_notes\":true}"
 
 clean: ## Remove local containers, images, and Terraform state
-	docker-compose down --remove-orphans -v --rmi local
+	docker compose -f compose.yml -f compose.monitoring.yml rm -sf web-metrics
+	docker compose -f compose.yml -f compose.monitoring.yml down --remove-orphans -v --rmi local
 	rm -rf .terraform *.tfstate
