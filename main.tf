@@ -92,12 +92,13 @@ variable "auth_settings_v2" {
 }
 
 variable "monitoring_settings" {
-  description = "Monitoring resource configuration."
+  description = "Monitoring resource configuration and optional OTLP Collector endpoint for API telemetry."
   type = object({
     enabled = bool
     applications = map(object({
       application_type = string
     }))
+    otlp_collector_endpoint = optional(string)
   })
   default = null
 
@@ -133,6 +134,7 @@ locals {
         application_type = "web"
       }
     }
+    otlp_collector_endpoint = null
   } : var.monitoring_settings
   tags = merge(
     {
@@ -191,8 +193,8 @@ module "api" {
     {
       "WEBSITES_PORT" = "3000"
     },
-    local.monitoring_settings.enabled ? {
-      "APPLICATIONINSIGHTS_CONNECTION_STRING" = module.monitoring.application_insights_connection_strings["api"]
+    local.monitoring_settings.enabled && local.monitoring_settings.otlp_collector_endpoint != null ? {
+      "OTEL_EXPORTER_OTLP_ENDPOINT" = local.monitoring_settings.otlp_collector_endpoint
     } : {}
   )
   tags = merge({ api = module.naming.function_app.name_unique }, local.tags)
@@ -223,10 +225,13 @@ module "web" {
   )
   auth_settings_v2 = var.auth_settings_v2
   build_args = {
-    API_HOST     = module.api.default_hostname
-    API_SCHEME   = "https"
-    API_ENDPOINT = "/api/v1"
-    CORS_ORIGIN  = var.cors_origin
+    API_HOST                                  = module.api.default_hostname
+    API_SCHEME                                = "https"
+    API_ENDPOINT                              = "/api/v1"
+    CORS_ORIGIN                               = var.cors_origin
+    APPLICATIONINSIGHTS_CONNECTION_STRING_JSON = jsonencode(
+      local.monitoring_settings.enabled ? module.monitoring.application_insights_connection_strings["web"] : null
+    )
   }
   tags = merge({ app = module.naming.function_app.name_unique }, local.tags)
 }

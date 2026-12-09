@@ -1,6 +1,5 @@
 services:
   ci:
-    #image: curlimages/curl:latest
     image: alpine:latest
     container_name: ci
     tty: true

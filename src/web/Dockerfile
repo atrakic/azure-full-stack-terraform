@@ -13,6 +13,7 @@ ARG API_ENDPOINT=/api/v1
 ARG API_SCHEME=http
 ARG REFRESH_INTERVAL=5000
 ARG CORS_ORIGIN
+ARG APPLICATIONINSIGHTS_CONNECTION_STRING_JSON=null
 
 ENV API_HOST=${API_HOST} \
     API_SCHEME=${API_SCHEME} \
@@ -54,9 +55,28 @@ COPY <<EOF index.html
         </div>
     </div>
   </main>
+  <!-- Application Insights browser SDK -->
+  <!-- https://learn.microsoft.com/en-us/azure/azure-monitor/app/javascript-sdk?tabs=javascriptwebsdkloaderscript -->
+  <script src="https://js.monitor.azure.com/scripts/b/ai.2.min.js"></script>
+  <script src="telemetry.js"></script>
   <script src="sysinfo.js"></script>
 </body>
 </html>
+EOF
+
+RUN <<EOF cat > telemetry.js
+(function () {
+    const connectionString = ${APPLICATIONINSIGHTS_CONNECTION_STRING_JSON};
+    if (connectionString && window.Microsoft?.ApplicationInsights) {
+        const appInsights = new Microsoft.ApplicationInsights.ApplicationInsights({
+            config: { connectionString, enableAutoRouteTracking: true }
+        });
+        appInsights.loadAppInsights();
+        appInsights.trackPageView();
+    } else if (connectionString) {
+        console.warn('Application Insights browser SDK failed to load');
+    }
+})();
 EOF
 
 RUN <<EOF cat > sysinfo.js
@@ -160,6 +180,7 @@ fi)
 
     # Swagger UI fetches /docs/swagger.json as an absolute path from the browser
     location /docs/ {
+        access_log off;
         proxy_pass http://api_upstream;
         proxy_set_header Host \$proxy_host;
     }

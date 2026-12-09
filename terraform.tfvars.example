@@ -1,6 +1,15 @@
+####################
 # terraform.tfvars
+####################
+
 # location = westeurope
 # resource_group_name = "my-existing-rg"
+
+
+####################
+## Monitoring
+####################
+
 monitoring_settings = {
   enabled = true
   applications = {
@@ -11,11 +20,15 @@ monitoring_settings = {
       application_type = "web"
     }
   }
+  # Optional. Must be reachable from the API App Service and accept OTLP/HTTP.
+  # Configure the collector separately to authenticate and export to Azure Monitor.
+  # otlp_collector_endpoint = "https://otel-collector.example.net:4318"
 }
 
+####################
+## App Service Plans
+####################
 
-# App Service Plans are independent so each app can scale separately.
-# For production, configure each plan for its workload:
 #service_plans = {
 #  api = {
 #    sku_name      = "P1v3"
@@ -27,13 +40,20 @@ monitoring_settings = {
 #  }
 #}
 
-container_registry = {
-  sku_name                  = "Standard"
-  geo_replication_location = null # Set to a region for Premium geo-replication.
-}
 
+####################
+## ACR
+####################
 
-# App Service Easy Auth v2 examples (configure only the provider you use).
+# container_registry = {
+#  sku_name                  = "Standard"
+#  geo_replication_location = null # Set to a region for Premium geo-replication.
+#}
+
+####################
+## Auth
+####################
+
 # auth_settings_v2 = {
 #   active_directory = {
 #     auth_enabled           = true

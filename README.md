@@ -14,28 +14,35 @@ flowchart LR
     Web -->|/api/v1| API
     Web -.->|pull image| ACR
     API -.->|pull image| ACR
-    Web -.-> WebInsights
-    API -.-> ApiInsights
+    Browser -.->|JavaScript SDK| WebInsights
+    API -.->|OTLP| Collector
+    Collector -.->|Azure Monitor OTLP| ApiInsights
     WebInsights -.-> Logs
     ApiInsights -.-> Logs
 
     subgraph Azure
-        ACR["Container Registry"]
+        ACR["ACR"]
         Web["Linux Web App<br/>Static app(OIDC)"]
         API["Linux Web App<br/>API"]
         WebInsights["Web Application Insights"]
         ApiInsights["API Application Insights"]
-        Logs["Shared Log Analytics Workspace"]
+        Logs["Log Analytics Workspace"]
         ApiPlan["API Linux App Service Plan"]
         WebPlan["Web Linux App Service Plan"]
     end
 
+    Collector["External OTel Collector"]
     ApiPlan -.-> API
     WebPlan -.-> Web
 ```
 
-API and web telemetry have separate Application Insights resources for service-level filtering and alerting, but share one Log Analytics workspace to keep workspace count and retention configuration simple. Workspace ingestion is the primary ongoing monitoring cost; the 30-day retention setting avoids longer-than-needed storage. The Go API and Nginx container still need application-level instrumentation to emit useful traces and metrics; setting the connection string alone does not instrument either process.
+### Monitoring
 
+Terraform creates separate Application Insights resources for API and web telemetry, sharing one Log Analytics workspace. The Go API exports HTTP traces and metrics over OTLP. Azure Monitor uses delta metric temporality; the local Compose stack overrides this to cumulative for Prometheus. Set `monitoring_settings.otlp_collector_endpoint` to a reachable OTLP Collector; configure it with endpoints from an OTLP-enabled Application Insights resource or DCR. The collector's managed identity needs the **Monitoring Metrics Publisher** role on the DCR. Terraform does not provision this collector or the OTLP ingestion setup.
+
+See the [Azure Monitor OTLP ingestion guide](https://learn.microsoft.com/en-us/azure/azure-monitor/containers/opentelemetry-protocol-ingestion) for details. The web dashboard uses the Application Insights JavaScript SDK for page views, fetch dependencies, and JavaScript errors. Its connection string is embedded in the static image at build time and is a public identifier, not a secret.
+
+### Service plan
 The API and web apps each use a dedicated Linux App Service Plan, configured independently through `service_plans` in the root module. This allows per-service SKU and worker-count changes and separates their compute scaling; each plan incurs separate App Service Plan costs.
 
 ## Deployment
@@ -44,8 +51,7 @@ The API and web apps each use a dedicated Linux App Service Plan, configured ind
 
 [.github/workflows/deploy.yml](./.github/workflows/deploy.yml) Authenticates to Azure, provisions the base resources, logs Docker in to ACR, builds tagged images, and deploys the Web Apps. Web Apps use system-assigned managed identities to pull images from ACR.
 
-
-### Local
+### Manual deployment
 
 ```bash
 az account show || az login
@@ -54,12 +60,56 @@ terraform plan
 terraform apply
 ```
 
-The GitHub Actions deployment workflow also provisions the base resources first and deploys container images tagged with the Git commit SHA.
+## Screenshot
 
 ![](./docs/screenshot.png)
 
-<!-- BEGIN_TF_DOCS -->
 
+## Local development
+
+### Docker Compose deployment
+
+Start the app and local Grafana observability stack from the repository root:
+
+```bash
+docker compose -f compose.yml -f compose.monitoring.yml up --build -d
+```
+
+| Service | URL |
+|---|---|
+| Web dashboard | [http://localhost:8080](http://localhost:8080) |
+| API root | [http://localhost:3000/](http://localhost:3000/) |
+| API system information (also proxied through web) | [http://localhost:3000/v1](http://localhost:3000/v1) or [http://localhost:8080/api/v1](http://localhost:8080/api/v1) |
+| API health | [http://localhost:3000/health](http://localhost:3000/health) |
+| Swagger UI | [http://localhost:3000/swagger/index.html](http://localhost:3000/swagger/index.html) |
+| Swagger JSON | [http://localhost:3000/docs/swagger.json](http://localhost:3000/docs/swagger.json) |
+| Grafana | [http://localhost:3001](http://localhost:3001) |
+| Prometheus | [http://localhost:9090](http://localhost:9090) |
+| Loki API | [http://localhost:3100](http://localhost:3100) |
+| Alloy UI | [http://localhost:12345](http://localhost:12345) |
+| OTLP/HTTP receiver | `http://localhost:4318` |
+| OTLP/gRPC receiver | `localhost:4317` |
+
+Grafana starts with Prometheus and Loki data sources and a **Local Observability** dashboard provisioned. It shows API request rate, p95 response time, and API/web/Collector logs. Open `http://localhost:3000/v1` or use the web app to generate traffic for the metric panels. The login form is disabled and anonymous Viewer access is enabled; Grafana is published only on localhost. In **Explore**, select Loki and query `{service="api"}` or `{service="web"}` for container logs, or select Prometheus to query API metrics.
+
+
+Alloy collects stdout/stderr for the API, web, and Collector containers and sends it to Loki. The Collector exports API metrics for Prometheus to scrape; traces remain available in Collector logs:
+
+
+```bash
+docker compose -f compose.yml -f compose.monitoring.yml logs -f otel-collector
+```
+
+Stop the stack with `docker compose -f compose.yml -f compose.monitoring.yml down`. Data is retained in named volumes; add `-v` to `down` only when you want to delete it. This local stack is for development: Alloy mounts the Docker socket to read container logs, and the published service ports are bound to localhost.
+
+
+### Stress test
+To generate local API traffic and web access logs for the dashboard with `bash ./tests/stress.sh`.
+
+
+## Terraform docs
+
+<!-- BEGIN_TF_DOCS -->
 
 ## Requirements
 
@@ -96,7 +146,7 @@ No resources.
 | <a name="input_cors_origin"></a> [cors\_origin](#input\_cors\_origin) | Allowed CORS origin for the web frontend (e.g. https://myapp.azurewebsites.net). Leave empty to emit no Access-Control-Allow-Origin header (most restrictive). | `string` | `""` | no |
 | <a name="input_image_tag"></a> [image\_tag](#input\_image\_tag) | Immutable container image tag used for deployments. | `string` | `"latest"` | no |
 | <a name="input_location"></a> [location](#input\_location) | The Azure region where all resources will be deployed. | `string` | `"northeurope"` | no |
-| <a name="input_monitoring_settings"></a> [monitoring\_settings](#input\_monitoring\_settings) | Monitoring resource configuration. | <pre>object({<br/>    enabled = bool<br/>    applications = map(object({<br/>      application_type = string<br/>    }))<br/>  })</pre> | `null` | no |
+| <a name="input_monitoring_settings"></a> [monitoring\_settings](#input\_monitoring\_settings) | Monitoring resource configuration, including an optional OTLP Collector endpoint for API telemetry. | <pre>object({<br/>    enabled = bool<br/>    applications = map(object({<br/>      application_type = string<br/>    }))<br/>    otlp_collector_endpoint = optional(string)<br/>  })</pre> | `null` | no |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | Optional existing resource group name. If omitted, a resource group is created. | `string` | `null` | no |
 | <a name="input_service_plans"></a> [service\_plans](#input\_service\_plans) | Optional per-app App Service Plan overrides; defaults are composed in root locals. | <pre>object({<br/>    api = object({<br/>      sku_name     = string<br/>      worker_count = number<br/>    })<br/>    web = object({<br/>      sku_name     = string<br/>      worker_count = number<br/>    })<br/>  })</pre> | `null` | no |
 
@@ -150,5 +200,3 @@ docker build \
   --build-arg CORS_ORIGIN=https://myapp.example.com \
   src/web/
 ```
-
-> **Note:** Wildcard (`*`) is intentionally not supported. To open access during local development use the Docker Compose setup, which runs both services on the same origin.

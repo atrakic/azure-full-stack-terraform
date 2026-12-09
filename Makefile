@@ -3,8 +3,9 @@ MAKEFLAGS += --silent
 OPTIONS ?= --build --quiet-pull --force-recreate --no-color --remove-orphans
 APP ?= web
 
-.PHONY: all init test ci clean
-all:
+.PHONY: deploy init test ci clean
+
+deploy:
 	export ARM_CLIENT_SECRET="${ARM_CLIENT_SECRET:-fake-client-secret}"
 	export ARM_SUBSCRIPTION_ID="${ARM_SUBSCRIPTION_ID:-00000000-0000-0000-0000-000000000000}"
 	export ARM_CLIENT_ID="${ARM_CLIENT_ID:-00000000-0000-0000-0000-000000000000}"
@@ -26,7 +27,7 @@ apply console destroy graph plan output providers show validate: init
 get fmt version:
 	terraform $@
 
-compose:
+build:
 	docker compose up $(OPTIONS) -d
 
 ci:
