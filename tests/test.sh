@@ -10,8 +10,6 @@ opts=(
   -H 'Cache-Control: no-cache, no-store'
   -H 'Accept: application/json'
 )
-
 [ -n "$API_TOKEN" ] && opts+=( -H "Authorization: Bearer '$API_TOKEN'" )
 
-## REST
-curl "${opts[@]}" "${URI}" #| jq -r "."
+curl "${opts[@]}" "${URI}" | jq -r "."
