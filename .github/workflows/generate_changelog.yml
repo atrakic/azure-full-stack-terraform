@@ -29,8 +29,8 @@ jobs:
           LATEST_TAG: ${{ inputs.tag }}
           REPOSITORY: ${{ github.repository }}
         run: |
-          git config --local user.email "lnds-Sysadmins@users.noreply.github.com"
-          git config --local user.name "LNDS-Sysadmins"
+          git config --local user.email "github-user@users.noreply.github.com"
+          git config --local user.name "github-user"
           git remote set-url origin "https://x-access-token:$GH_TOKEN@github.com/$REPOSITORY.git"
           
           CHANGELOG_FILE="CHANGELOG.md"
