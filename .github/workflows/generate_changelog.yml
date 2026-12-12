@@ -19,6 +19,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: main
           fetch-depth: 0
           persist-credentials: false
 
@@ -28,10 +29,9 @@ jobs:
           LATEST_TAG: ${{ inputs.tag }}
           REPOSITORY: ${{ github.repository }}
         run: |
-          git config --local user.email "lnds-Sysadmins@users.noreply.github.com"
-          git config --local user.name "LNDS-Sysadmins"
+          git config --local user.email "github-user@users.noreply.github.com"
+          git config --local user.name "github-user"
           git remote set-url origin "https://x-access-token:$GH_TOKEN@github.com/$REPOSITORY.git"
-          git pull
           
           CHANGELOG_FILE="CHANGELOG.md"
           PREVIOUS_TAG=$(git tag --sort=-creatordate | sed -n '2p')
@@ -61,13 +61,14 @@ jobs:
             [[ -n "$FIXED" ]] && echo -e "### Fixed\n$FIXED\n"
             [[ -n "$REMOVED" ]] && echo -e "### Removed\n$REMOVED\n"
             [[ -n "$SECURITY" ]] && echo -e "### Security\n$SECURITY\n"
+            true
           } > temp_changelog.md
 
           if [[ ! -f "$CHANGELOG_FILE" ]]; then
             echo -e "# Changelog\n\nAll notable changes to this project will be documented here.\n" > "$CHANGELOG_FILE"
           fi
 
-          sed -i '14r temp_changelog.md' "$CHANGELOG_FILE"
+          sed -i '3r temp_changelog.md' "$CHANGELOG_FILE"
           rm temp_changelog.md
 
           git add "$CHANGELOG_FILE"
