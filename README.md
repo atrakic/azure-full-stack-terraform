@@ -101,9 +101,6 @@ The web container writes Nginx access and error logs to a shared volume that All
 docker compose -f compose.yml -f compose.monitoring.yml logs -f otel-collector
 ```
 
-Stop the stack with `docker compose -f compose.yml -f compose.monitoring.yml down`. Data is retained in named volumes; add `-v` to `down` only when you want to delete it. The Nginx status endpoint is restricted to the web container's loopback interface, and the log volume and exporter port are not published to the host. Published service ports are bound to localhost.
-
-
 ### Stress test
 To generate local API traffic and web access logs for the dashboard with `bash ./tests/stress.sh`.
 
