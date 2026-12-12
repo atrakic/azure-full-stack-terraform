@@ -65,7 +65,6 @@ jobs:
     name: "Generate changelog (${{ github.ref_name }})"
     permissions:
       contents: write
-      pull-requests: write
     uses: ./.github/workflows/generate_changelog.yml
     with:
       tag: ${{ github.ref_name }}

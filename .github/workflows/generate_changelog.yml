@@ -14,30 +14,27 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           fetch-depth: 0
-          persist-credentials: false
 
       - name: Generate changelog entry
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LATEST_TAG: ${{ inputs.tag }}
-          REPOSITORY: ${{ github.repository }}
         run: |
           git config --local user.email "github-user@users.noreply.github.com"
           git config --local user.name "github-user"
-          git remote set-url origin "https://x-access-token:$GH_TOKEN@github.com/$REPOSITORY.git"
           
           CHANGELOG_FILE="CHANGELOG.md"
           PREVIOUS_TAG=$(git tag --sort=-creatordate | sed -n '2p')
           
-          CHANGELOG_BRANCH="chore/$LATEST_TAG"
-          git checkout -b "$CHANGELOG_BRANCH"
+          if [[ -f "$CHANGELOG_FILE" ]] && grep -Fq "## [$LATEST_TAG]" "$CHANGELOG_FILE"; then
+            echo "Changelog entry for $LATEST_TAG already exists."
+            exit 0
+          fi
 
           echo "Generating changelog for $LATEST_TAG (since $PREVIOUS_TAG)..."
           COMMITS=$(git log "$PREVIOUS_TAG".."$LATEST_TAG" --no-merges --pretty=format:"%s by @%an in %h")
@@ -73,10 +70,4 @@ jobs:
 
           git add "$CHANGELOG_FILE"
           git commit -m "doc: update CHANGELOG.md for $LATEST_TAG"
-          git push origin "$CHANGELOG_BRANCH"
-          
-          gh pr create \
-            --title "chore: update changelog for $LATEST_TAG" \
-            --body "This PR updates the changelog for release $LATEST_TAG." \
-            --base main \
-            --head "$CHANGELOG_BRANCH"
+          git push origin main
