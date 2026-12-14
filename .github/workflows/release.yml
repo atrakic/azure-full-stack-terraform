@@ -15,7 +15,7 @@ jobs:
     name: "Validate stack (${{ github.ref_name }})"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: atrakic/terraform-test-workflow@main
         with:
           working_directory: .
@@ -30,7 +30,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
